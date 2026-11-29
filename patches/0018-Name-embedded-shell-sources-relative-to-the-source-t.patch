@@ -1,0 +1,36 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: sunnymar <sunnym@gmail.com>
+Date: Sun, 29 Nov 2026 14:25:03 +0000
+Subject: [PATCH] Name embedded shell sources relative to the source tree
+
+embed_source.py (new in 161, for DebugSession) wrote the absolute source path
+into the generated DebugSessionSource.h and DebugSessionHostSource.h. An
+external-compiler-hooks build exports js/src's generated headers to
+dist/include-private, so the build machine's directory ended up in a
+relocatable engine package, which its contract rejects.
+
+diff --git a/js/src/shell/embed_source.py b/js/src/shell/embed_source.py
+index ba12a60ef860..160457e810dd 100644
+--- a/js/src/shell/embed_source.py
++++ b/js/src/shell/embed_source.py
+@@ -4,11 +4,19 @@
+ 
+ # Embed a JS source file in the shell as a null-terminated char array.
+ 
++import os
++
++import buildconfig
++
+ 
+ def main(output, source, name):
+     with open(source, "rb") as f:
+         data = f.read()
+-    output.write(f"/* Generated from {source}. Do not edit. */\n")
++    # Name the source relative to the source tree: the absolute path would put
++    # the build machine's directory into the header, which a relocatable
++    # engine package exports (dist/include-private).
++    shown = os.path.relpath(source, buildconfig.topsrcdir)
++    output.write(f"/* Generated from {shown}. Do not edit. */\n")
+     output.write(f"static const char {name}[] = {{\n")
+     for i in range(0, len(data), 16):
+         output.write(", ".join(str(b) for b in data[i : i + 16]) + ",\n")

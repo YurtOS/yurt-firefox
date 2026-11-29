@@ -229,7 +229,7 @@ reallocated by copying instead. Native builds are unaffected: there `UnmapPages`
 | What | Value |
 |---|---|
 | Base tag | `FIREFOX_161_0_RELEASE` = `9c70d5d48c866afc2e581d6b7ff6de98a1371d99` |
-| Queue tree | `5efd2cc88669e40c2a3bedd9cf65e4a783674d9c` (`UPSTREAM` `tree`, via `scripts/export-patches.sh --write`) |
+| Queue tree | `d1ff6f9ce376c7ad30c55b0cfbc47bbc6856823c` (`UPSTREAM` `tree`, via `scripts/export-patches.sh --write`) |
 | Tracking | issue #50 |
 
 The sixteen patches 0001-0016 were rebased with their intent unchanged, and 0017 is new on 161 (below).
@@ -296,3 +296,18 @@ exclusions) ran the queue before 0017, so with 161's field-initializer inlining 
 both lanes and failed only `parser/script-source-extent.js` in shard 4 (fixed in 0017, above).
 `NIGHTMONKEY_PIN` is nightmonkey#48's merge, `1d89117`, and `baseline/jit-floor.txt` has the 161 floors;
 the gate at the final head is the evidence for this tree.
+
+## Patch 0018: embedded shell sources carry no build path (2026-11-29)
+
+161's `js/src/shell/embed_source.py` (new, for the shell's DebugSession) writes
+`/* Generated from <source>. */` with the absolute source path into the generated
+`shell/DebugSessionSource.h` and `shell/DebugSessionHostSource.h`. With
+`--enable-external-compiler-hooks` those land in `dist/include-private`
+(0009's `export_private_headers.py` mirrors js/src's generated headers), so the
+first `engine-v161.0-1` release dry run (run 46267038088) stopped in
+`package-engine.sh`: `package-contract: include-private/shell/DebugSession*Source.h:
+contains producer path /home/runner`. 0018 names the source relative to the
+source tree. No other header was flagged. PR CI does not run the packaging step
+(only `release.yml` calls `engine.yml` with `package: true`), so the next dry run
+is the check.
+
