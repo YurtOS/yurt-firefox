@@ -31,7 +31,7 @@ index 7fd0c2716d8f..7e918d281b67 100644
    return cx->realm()->getOrCreateRandomNumberGenerator().nextDouble();
  }
 diff --git a/js/src/jsfriendapi.h b/js/src/jsfriendapi.h
-index e94ed82c130a..c35672fa7bc0 100644
+index 4b652e1b7769..7de9dc945467 100644
 --- a/js/src/jsfriendapi.h
 +++ b/js/src/jsfriendapi.h
 @@ -188,6 +188,16 @@ extern JS_PUBLIC_API void RestartDrainingJobQueue(JSContext* cx);
@@ -52,10 +52,10 @@ index e94ed82c130a..c35672fa7bc0 100644
  
  using PreserveWrapperCallback = void (*)(JSContext*, JS::HandleObject);
 diff --git a/js/src/vm/JSContext.cpp b/js/src/vm/JSContext.cpp
-index 707d0901edee..2be76488662a 100644
+index 803b92892daf..27ce17ac91a8 100644
 --- a/js/src/vm/JSContext.cpp
 +++ b/js/src/vm/JSContext.cpp
-@@ -833,6 +833,11 @@ JS_PUBLIC_API void js::RestartDrainingJobQueue(JSContext* cx) {
+@@ -835,6 +835,11 @@ JS_PUBLIC_API void js::RestartDrainingJobQueue(JSContext* cx) {
    cx->internalJobQueue->uninterrupt();
  }
  
@@ -67,7 +67,7 @@ index 707d0901edee..2be76488662a 100644
  JS_PUBLIC_API void js::RunJobs(JSContext* cx) {
    MOZ_ASSERT(cx->jobQueue);
    MOZ_ASSERT(cx->isEvaluatingModule == 0);
-@@ -853,6 +858,11 @@ bool InternalJobQueue::getHostDefinedData(
+@@ -855,6 +860,11 @@ bool InternalJobQueue::getHostDefinedData(
    return true;
  }
  
@@ -80,10 +80,10 @@ index 707d0901edee..2be76488662a 100644
    if (draining_ || interrupted_) {
      return;
 diff --git a/js/src/vm/Realm.h b/js/src/vm/Realm.h
-index 6caac71cbb20..9084c3fec982 100644
+index 51083220d1da..aead5b76b37f 100644
 --- a/js/src/vm/Realm.h
 +++ b/js/src/vm/Realm.h
-@@ -848,6 +848,10 @@ class JS::Realm : public JS::shadow::Realm {
+@@ -847,6 +847,10 @@ class JS::Realm : public JS::shadow::Realm {
    // Initializes randomNumberGenerator if needed.
    mozilla::non_crypto::XorShift128PlusRNG& getOrCreateRandomNumberGenerator();
  

@@ -223,3 +223,76 @@ with `UnmapPages(endPtr, shrinkBytes)`. On WASI `MapAlignedPages` is `posix_mema
 (a 2 MB dense array shrunk to 1 MB) trapped in both gate lanes. Upstream already returns false there on
 Windows, which cannot unmap part of a region either; 0016 extends that guard to `__wasi__`, so the buffer is
 reallocated by copying instead. Native builds are unaffected: there `UnmapPages` is a real partial `munmap`. Verified by gate run 43433973014.
+
+## Rebase onto Firefox 161.0 (slice E, 2026-11-29)
+
+| What | Value |
+|---|---|
+| Base tag | `FIREFOX_161_0_RELEASE` = `9c70d5d48c866afc2e581d6b7ff6de98a1371d99` |
+| Queue tree | `5efd2cc88669e40c2a3bedd9cf65e4a783674d9c` (`UPSTREAM` `tree`, via `scripts/export-patches.sh --write`) |
+| Tracking | issue #50 |
+
+The sixteen patches 0001-0016 were rebased with their intent unchanged, and 0017 is new on 161 (below).
+`git rebase` of the 160 queue onto
+161.0 stopped on two patches; every other patch applies as it was (their hashes and context lines changed
+with the base):
+
+- **0009** `js/src/vm/RealmFuses.h`, `RealmFuses.cpp`: 161 adds three realm fuses
+  (`ObjectProtoHasNoIndexedPropsFuse`, `ArrayProtoHasNoIndexedPropsFuse`, `StringProtoHasNoIndexedPropsFuse`)
+  where the queue adds `OptimizeStringCharOpsFuse`. Both are kept, and
+  `FOR_EACH_EXTERNAL_HOOKS_REALM_FUSE` stays last in `FOR_EACH_REALM_FUSE`, so the index of
+  `OptimizeStringCharOpsFuse` is three higher than on 160. `js/src/shell/js.cpp`: 161 adds
+  `shell/DebugSession.h` to the include list next to the queue's `shell/CommonShellGlobals.h`. 161 also
+  makes the `ObjectElements::offsetOf*` helpers `constexpr` itself, so 0009 no longer does.
+  `js/src/shell/lib/moz.build` (no conflict, a link break): 161 adds `shell/DebugSession.cpp` to the
+  shell's sources and `js.cpp` registers its two natives, so the queue's shell library `libjsshell.a`
+  lists it too. Without it the `js` program built and passed the engine job's smoke test, but
+  NightMonkey's link against `libjsshell.a` failed on `DebugSessionCreate` and `DebugSessionCommand`
+  (gate run 46240837063).
+- **0010** `js/src/vm/Shape.h`: 161 takes `ImmutableFlags` bit 21 for `REPLACEABLE_INITIAL_SHAPE_BIT`,
+  the bit the queue used for `PERMUTED_SLOTS_BIT`. **`PERMUTED_SLOTS_BIT` is now `1 << 22`.**
+- **0017** (new) `modules/libpref/init/StaticPrefList.yaml`: keeps
+  `javascript.options.experimental.inline_simple_field_initializers` off, its 160 default. 161 turns it
+  on (and widens it from `= 0` to number literals): when every instance field of a base class qualifies,
+  the constructor defines the fields itself (`InitProp`, `InitHiddenElem`) instead of calling the
+  field-initializer function. NightMonkey's constructor-layout lowering types fields from the
+  constructor's `SetProp` stores only, so on that shape a constructor that stores to `this` after the
+  inlined fields exits on every construction, and a fields-only class publishes its layout untyped, so
+  its `this`-typed methods exit on entry. Results stay correct; measured on the 160 engine
+  with the pref on, a probe ran about 1.4x slower in the AOT lane (MIR exits 607 to 60,609; Claude
+  review of #51). With 0017 the emitter's output is 160's, so `JSOP_SEMANTICS_VERSION` stays 2 and
+  NightMonkey's `ff161` table records 2. Drop 0017, and bump the version, once NightMonkey handles the
+  inlined defines (YurtOS/nightmonkey#53). The one upstream jit-test of the inlined shape,
+  `fields/inline-zero-fields.js`, sets the pref itself. 0017 adds
+  `fields/yurt-field-initializers-not-inlined.js`, which runs with the pref at its default and fails if
+  the constructor no longer reads `.initializers`, so a rebase that drops 0017 turns the gate red.
+  Checked on the 160 shell and in both NightMonkey lanes: it fails with
+  `--setpref=experimental.inline_simple_field_initializers=true` and passes without. That covers the
+  `= 0` class only; 160 does not inline the number-literal class, which qualifies on 161 by the
+  parser's conditions (unverified without a 161 engine). 161 rewrote
+  `parser/script-source-extent.js`'s class-field expectations for its default (one script fewer per
+  inlined class); 0017 sets the pref in that test's `|jit-test|` line, as `fields/inline-zero-fields.js`
+  does, so it keeps upstream's assertions (gate run 46258194962 failed it in both lanes without that).
+
+Layout that NightMonkey bakes into its compiler, compared between the patched 160 and 161 trees:
+`vm/Opcodes.h`, `shadow/Object.h`, `ObjectFlags.h` and `Cell.h` are identical, and
+`js/public/Value.h` keeps 160's tag encoding (161 adds `ValueNullOrUndefinedBits` on top of it).
+`PERMUTED_SLOTS_BIT` moved, so NightMonkey needs `ff161` engine-version support before `NIGHTMONKEY_PIN`
+can move (layout-change rule). The compiler also bakes `JSContext` and `JS::Realm` offsets
+(`JSCONTEXT_ZONE_OFFSET`, `JSCONTEXT_REALM_OFFSET`, `REALM_GLOBAL_OFFSET`); 161 changes members of both
+classes, and NightMonkey's runtime `static_assert`s those offsets, which hold against 161's headers. Other 161 changes (the realm fuse indices after `OptimizeWeakSetPrototypeAddFuse`,
+`JS::MicroTask`) reach NightMonkey only through its C++ runtime, which names them, so a rebuild picks
+them up.
+
+Not compiled on 161, as on 160: `mozconfig` enables neither the Streams builtin (0001, 0002;
+`--enable-js-streams`) nor the portable baseline interpreter and its weval annotations (0006), and no lane
+builds a DEBUG engine. Those patches and the queue's `#ifdef DEBUG` code are rebased by inspection only
+(0006's hunk context now uses 161's five-argument `RegExpSearcherRaw`). Tracked in #52.
+
+Gate run 46247445753 at `8d9637c` (full gate, every jit-test, pin `ff371af`, which adds the three 161 AOT
+exclusions) ran the queue before 0017, so with 161's field-initializer inlining on: every shard green,
+0 failed in both lanes; verified results AOT 13615, interpreter 13809. It is not evidence for the
+17-patch tree, whose bytecode differs. The 17-patch run 46258194962 (pin `ae6250a`) passed shards 1-3 in
+both lanes and failed only `parser/script-source-extent.js` in shard 4 (fixed in 0017, above).
+`NIGHTMONKEY_PIN` is nightmonkey#48's merge, `1d89117`, and `baseline/jit-floor.txt` has the 161 floors;
+the gate at the final head is the evidence for this tree.

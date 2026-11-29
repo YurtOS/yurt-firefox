@@ -394,7 +394,7 @@ index 000000000000..d1f948c6d9bf
 +    output.write("%d headers\n" % len(copied))
 +    return 0
 diff --git a/js/src/builtin/RegExp.cpp b/js/src/builtin/RegExp.cpp
-index 57c34f9884ff..dcaec035ec0b 100644
+index 3fde60ac2e04..b5242667b5ba 100644
 --- a/js/src/builtin/RegExp.cpp
 +++ b/js/src/builtin/RegExp.cpp
 @@ -305,8 +305,8 @@ bool js::CreateRegExpMatchResult(JSContext* cx, HandleRegExpShared re,
@@ -459,7 +459,7 @@ index 57c34f9884ff..dcaec035ec0b 100644
  /*
   * RegExp.prototype.compile ( pattern, flags )
 diff --git a/js/src/builtin/RegExp.h b/js/src/builtin/RegExp.h
-index 1f8f46f055b1..d4cf1ebde354 100644
+index 1d2b8dfc6573..f697a76c57ff 100644
 --- a/js/src/builtin/RegExp.h
 +++ b/js/src/builtin/RegExp.h
 @@ -54,6 +54,19 @@ JSObject* InitRegExpClass(JSContext* cx, HandleObject obj);
@@ -483,7 +483,7 @@ index 1f8f46f055b1..d4cf1ebde354 100644
                                          Value* vp);
  
 diff --git a/js/src/builtin/String.cpp b/js/src/builtin/String.cpp
-index e2d7c361f59a..533c2c14b612 100644
+index fc46882c4243..c53ef0683098 100644
 --- a/js/src/builtin/String.cpp
 +++ b/js/src/builtin/String.cpp
 @@ -1854,7 +1854,7 @@ static MOZ_ALWAYS_INLINE bool ToRelativeStringIndex(
@@ -513,7 +513,7 @@ index e2d7c361f59a..533c2c14b612 100644
    CallArgs args = CallArgsFromVp(argc, vp);
  
    MOZ_ASSERT(args.length() <= ARGS_LENGTH_MAX);
-@@ -4338,6 +4338,15 @@ static bool StringClassFinish(JSContext* cx, HandleObject ctor,
+@@ -4341,6 +4341,15 @@ static bool StringClassFinish(JSContext* cx, HandleObject ctor,
      return false;
    }
  
@@ -829,7 +829,7 @@ index 000000000000..9647b139200f
 +
 +#endif  // shell_CommonShellGlobals_h
 diff --git a/js/src/shell/js.cpp b/js/src/shell/js.cpp
-index 1d7680aeda70..74fd4f17315e 100644
+index 4e2fde7a6f1b..cf6d6efc3c1d 100644
 --- a/js/src/shell/js.cpp
 +++ b/js/src/shell/js.cpp
 @@ -159,6 +159,7 @@
@@ -837,10 +837,10 @@ index 1d7680aeda70..74fd4f17315e 100644
  #include "js/Wrapper.h"
  #include "proxy/DeadObjectProxy.h"  // js::IsDeadProxyObject
 +#include "shell/CommonShellGlobals.h"
+ #include "shell/DebugSession.h"
  #include "shell/jsoptparse.h"
  #include "shell/jsshell.h"
- #include "shell/OSObject.h"
-@@ -913,6 +914,20 @@ bool shell::OOM_printAllocationCount = false;
+@@ -911,6 +912,20 @@ bool shell::OOM_printAllocationCount = false;
  
  constinit UniqueChars shell::processWideModuleLoadPath;
  
@@ -861,7 +861,7 @@ index 1d7680aeda70..74fd4f17315e 100644
  static bool SetTimeoutValue(JSContext* cx, double t);
  
  static void KillWatchdog(JSContext* cx);
-@@ -1394,7 +1409,13 @@ enum class CompileUtf8 {
+@@ -1392,7 +1407,13 @@ enum class CompileUtf8 {
          .setIsRunOnce(true)
          .setNoScriptRval(true);
  
@@ -876,7 +876,7 @@ index 1d7680aeda70..74fd4f17315e 100644
        options.setForceFullParse();
      } else {
        options.setEagerDelazificationStrategy(defaultDelazificationMode);
-@@ -1439,6 +1460,13 @@ enum class CompileUtf8 {
+@@ -1437,6 +1458,13 @@ enum class CompileUtf8 {
      return false;
    }
  
@@ -890,7 +890,7 @@ index 1d7680aeda70..74fd4f17315e 100644
  #ifdef DEBUG
    if (dumpEntrainedVariables) {
      AnalyzeEntrainedVariables(cx, script);
-@@ -1452,6 +1480,12 @@ enum class CompileUtf8 {
+@@ -1450,6 +1478,12 @@ enum class CompileUtf8 {
      if (printTiming) {
        printf("runtime = %.3f ms\n", double(t2) / PRMJ_USEC_PER_MSEC);
      }
@@ -903,7 +903,7 @@ index 1d7680aeda70..74fd4f17315e 100644
    }
    return true;
  }
-@@ -3602,23 +3636,8 @@ static bool PrintInternal(JSContext* cx, const CallArgs& args, RCFile* file) {
+@@ -3609,23 +3643,8 @@ static bool PrintInternal(JSContext* cx, const CallArgs& args, RCFile* file) {
      return false;
    }
  
@@ -929,7 +929,7 @@ index 1d7680aeda70..74fd4f17315e 100644
  }
  
  static bool Print(JSContext* cx, unsigned argc, Value* vp) {
-@@ -3713,56 +3732,6 @@ static bool StopTimingMutator(JSContext* cx, unsigned argc, Value* vp) {
+@@ -3720,56 +3739,6 @@ static bool StopTimingMutator(JSContext* cx, unsigned argc, Value* vp) {
    return true;
  }
  
@@ -986,7 +986,7 @@ index 1d7680aeda70..74fd4f17315e 100644
  static JSScript* GetTopScript(JSContext* cx) {
    NonBuiltinScriptFrameIter iter(cx);
    return iter.done() ? nullptr : iter.script();
-@@ -10223,7 +10192,7 @@ static const JSFunctionSpecWithHelp shell_functions[] = {
+@@ -10250,7 +10219,7 @@ static const JSFunctionSpecWithHelp shell_functions[] = {
  "quit()",
  "  Quit the shell."),
  
@@ -995,7 +995,7 @@ index 1d7680aeda70..74fd4f17315e 100644
  "assertEq(actual, expected[, msg])",
  "  Throw if the first two arguments are not the same (both +0 or both -0,\n"
  "  both NaN, or non-zero and ===)."),
-@@ -12144,6 +12113,12 @@ static JSObject* NewGlobalObject(JSContext* cx, JS::RealmOptions& options,
+@@ -12173,6 +12142,12 @@ static JSObject* NewGlobalObject(JSContext* cx, JS::RealmOptions& options,
          !JS_DefineProfilingFunctions(cx, glob)) {
        return nullptr;
      }
@@ -1008,7 +1008,7 @@ index 1d7680aeda70..74fd4f17315e 100644
  #ifdef FUZZING_JS_FUZZILLI
      if (!JS_DefineFunctions(cx, glob, shell_function_fuzzilli_hash)) {
        return nullptr;
-@@ -12400,9 +12375,40 @@ auto minVal(T a, Ts... args) {
+@@ -12429,9 +12404,40 @@ auto minVal(T a, Ts... args) {
        }
  
        RootedValue rval(cx);
@@ -1049,7 +1049,7 @@ index 1d7680aeda70..74fd4f17315e 100644
  
        codeChunks.popFront();
        if (sc->quitting) {
-@@ -12435,9 +12441,15 @@ auto minVal(T a, Ts... args) {
+@@ -12464,9 +12470,15 @@ auto minVal(T a, Ts... args) {
      if (!pathUtf8) {
        return false;
      }
@@ -1065,7 +1065,7 @@ index 1d7680aeda70..74fd4f17315e 100644
    }
  
    if (op->getBoolOption('i')) {
-@@ -12956,6 +12968,12 @@ Variant<JSAndShellContext, int> js::shell::ShellMain(int argc, char** argv,
+@@ -12985,6 +12997,12 @@ Variant<JSAndShellContext, int> js::shell::ShellMain(int argc, char** argv,
    if (!InitOptionParser(op)) {
      return AsVariant(EXIT_FAILURE);
    }
@@ -1078,7 +1078,7 @@ index 1d7680aeda70..74fd4f17315e 100644
  
    switch (op.parseArgs(argc, argv)) {
      case OptionParser::EarlyExit:
-@@ -12976,6 +12994,12 @@ Variant<JSAndShellContext, int> js::shell::ShellMain(int argc, char** argv,
+@@ -13005,6 +13023,12 @@ Variant<JSAndShellContext, int> js::shell::ShellMain(int argc, char** argv,
    if (!SetGlobalOptionsPreJSInit(op)) {
      return AsVariant(EXIT_FAILURE);
    }
@@ -1091,7 +1091,7 @@ index 1d7680aeda70..74fd4f17315e 100644
  
    if (!JS::SetLoggingInterface(shellLoggingInterface)) {
      return AsVariant(1);
-@@ -13021,6 +13045,13 @@ Variant<JSAndShellContext, int> js::shell::ShellMain(int argc, char** argv,
+@@ -13050,6 +13074,13 @@ Variant<JSAndShellContext, int> js::shell::ShellMain(int argc, char** argv,
  
    auto destroyCx = MakeScopeExit([cx] { JS_DestroyContext(cx); });
  
@@ -1105,7 +1105,7 @@ index 1d7680aeda70..74fd4f17315e 100644
    UniquePtr<ShellContext> sc =
        MakeUnique<ShellContext>(cx, ShellContext::MainThread);
    if (!sc || !sc->registerWithCx(cx)) {
-@@ -13132,14 +13163,15 @@ Variant<JSAndShellContext, int> js::shell::ShellMain(int argc, char** argv,
+@@ -13161,14 +13192,15 @@ Variant<JSAndShellContext, int> js::shell::ShellMain(int argc, char** argv,
    }
  }
  
@@ -1125,10 +1125,10 @@ index 1d7680aeda70..74fd4f17315e 100644
  bool InitOptionParser(OptionParser& op) {
    op.setDescription(
 diff --git a/js/src/shell/jsshell.h b/js/src/shell/jsshell.h
-index 0480cddb5147..e39ada8956d4 100644
+index 7ca516d907d4..11e7515fc607 100644
 --- a/js/src/shell/jsshell.h
 +++ b/js/src/shell/jsshell.h
-@@ -281,6 +281,31 @@ extern ShellContext* GetShellContext(JSContext* cx);
+@@ -304,6 +304,31 @@ extern void SetStandardRealmOptions(JSContext* cx, JS::RealmOptions& options);
  mozilla::Variant<JSAndShellContext, int> ShellMain(int argc, char** argv,
                                                     bool retainContext);
  
@@ -1162,10 +1162,10 @@ index 0480cddb5147..e39ada8956d4 100644
  
 diff --git a/js/src/shell/lib/moz.build b/js/src/shell/lib/moz.build
 new file mode 100644
-index 000000000000..a04284e664f1
+index 000000000000..b29243c10d83
 --- /dev/null
 +++ b/js/src/shell/lib/moz.build
-@@ -0,0 +1,54 @@
+@@ -0,0 +1,55 @@
 +# -*- Mode: python; indent-tabs-mode: nil; tab-width: 40 -*-
 +# vim: set filetype=python:
 +# This Source Code Form is subject to the terms of the Mozilla Public
@@ -1189,6 +1189,7 @@ index 000000000000..a04284e664f1
 +include("../../js-cxxflags.mozbuild")
 +
 +UNIFIED_SOURCES += [
++    "../DebugSession.cpp",
 +    "../js.cpp",
 +    "../jsoptparse.cpp",
 +    "../jsshell.cpp",
@@ -1221,7 +1222,7 @@ index 000000000000..a04284e664f1
 +    "!/%s/%s/libjsrust.a" % (CONFIG["RUST_TARGET"], rust_profile),
 +]
 diff --git a/js/src/shell/moz.build b/js/src/shell/moz.build
-index 745d46615796..36eeccf6db17 100644
+index c5ab73256fcd..cc322d0b7844 100644
 --- a/js/src/shell/moz.build
 +++ b/js/src/shell/moz.build
 @@ -3,6 +3,8 @@
@@ -1233,7 +1234,7 @@ index 745d46615796..36eeccf6db17 100644
  if CONFIG["JS_BUNDLED_EDITLINE"]:
      DIRS += ["../editline"]
      USE_LIBS += ["editline"]
-@@ -24,6 +26,10 @@ UNIFIED_SOURCES += [
+@@ -25,6 +27,10 @@ UNIFIED_SOURCES += [
      "wizer.cpp",
  ]
  
@@ -1306,10 +1307,10 @@ index 4fc6e3631f9e..199284f048c3 100644
    MACRO_(fulfilled, "fulfilled")                                               \
    MACRO_(gcCycleNumber, "gcCycleNumber")                                       \
 diff --git a/js/src/vm/EnvironmentObject.cpp b/js/src/vm/EnvironmentObject.cpp
-index 66b6aa7c5235..5355a625c267 100644
+index 0722f36ba584..fd8612f0b33d 100644
 --- a/js/src/vm/EnvironmentObject.cpp
 +++ b/js/src/vm/EnvironmentObject.cpp
-@@ -4058,6 +4058,16 @@ static bool InitGlobalOrEvalDeclarations(
+@@ -4052,6 +4052,16 @@ static bool InitGlobalOrEvalDeclarations(
                                    &anyRedeclared)) {
            return false;
          }
@@ -1572,10 +1573,10 @@ index 6241cd45d02d..bb3b03ca3b26 100644
          Rooted<AbstractGeneratorObject*> gen(
              cx, &REGS.sp[-3].toObject().as<AbstractGeneratorObject>());
 diff --git a/js/src/vm/JSContext.cpp b/js/src/vm/JSContext.cpp
-index 2be76488662a..d6ef8e182efd 100644
+index 27ce17ac91a8..f8cb959bf4d4 100644
 --- a/js/src/vm/JSContext.cpp
 +++ b/js/src/vm/JSContext.cpp
-@@ -138,6 +138,10 @@ bool JSContext::init() {
+@@ -140,6 +140,10 @@ bool JSContext::init() {
      return false;
    }
  
@@ -1586,7 +1587,7 @@ index 2be76488662a..d6ef8e182efd 100644
  #ifdef DEBUG
    // Set the initialized_ last, so that ProtectedData checks will allow us to
    // initialize this context before it becomes the runtime's active context.
-@@ -213,6 +217,10 @@ void js::DestroyContext(JSContext* cx) {
+@@ -215,6 +219,10 @@ void js::DestroyContext(JSContext* cx) {
  
    cx->checkNoGCRooters();
  
@@ -1597,7 +1598,7 @@ index 2be76488662a..d6ef8e182efd 100644
    // Cancel all off thread compiles. Completed compiles may try to
    // interrupt this context. See HelperThread::handleIonWorkload.
    CancelOffThreadCompile(cx->runtime());
-@@ -1512,6 +1520,13 @@ void JSContext::trace(JSTracer* trc) {
+@@ -1531,6 +1539,13 @@ void JSContext::trace(JSTracer* trc) {
    if (isolate) {
      irregexp::TraceIsolate(trc, isolate.ref());
    }
@@ -1612,10 +1613,10 @@ index 2be76488662a..d6ef8e182efd 100644
  
  JS::NativeStackLimit JSContext::stackLimitForJitCode(JS::StackKind kind) {
 diff --git a/js/src/vm/JSContext.h b/js/src/vm/JSContext.h
-index ada76cd543e9..5018fce305c2 100644
+index ee7a535f9bbc..83744ca8e931 100644
 --- a/js/src/vm/JSContext.h
 +++ b/js/src/vm/JSContext.h
-@@ -420,7 +420,7 @@ struct JS_PUBLIC_API JSContext : public JS::RootingContext,
+@@ -455,7 +455,7 @@ struct JS_PUBLIC_API JSContext : public JS::RootingContext,
    }
  
    // For JIT use.
@@ -1624,7 +1625,7 @@ index ada76cd543e9..5018fce305c2 100644
  
    // Current global. This is only safe to use within the scope of the
    // AutoRealm from which it's called.
-@@ -450,7 +450,9 @@ struct JS_PUBLIC_API JSContext : public JS::RootingContext,
+@@ -485,7 +485,9 @@ struct JS_PUBLIC_API JSContext : public JS::RootingContext,
      return offsetof(JSContext, runtime_) +
             js::UnprotectedData<JSRuntime*>::offsetOfValue();
    }
@@ -1635,7 +1636,7 @@ index ada76cd543e9..5018fce305c2 100644
  
    friend class JS::AutoSaveExceptionState;
    friend class js::jit::DebugModeOSRVolatileJitFrameIter;
-@@ -522,6 +524,25 @@ struct JS_PUBLIC_API JSContext : public JS::RootingContext,
+@@ -557,6 +559,25 @@ struct JS_PUBLIC_API JSContext : public JS::RootingContext,
    js::InterpreterStack& interpreterStack() {
      return runtime()->interpreterStack();
    }
@@ -1758,7 +1759,7 @@ index 713a8987f77c..cfb84f271a0f 100644
      MOZ_ASSERT(maybeCCWRealm() == shape->realm());
      setHeaderPtr(shape);
 diff --git a/js/src/vm/JSScript.cpp b/js/src/vm/JSScript.cpp
-index 4c9106362d04..5e57dda2b61f 100644
+index 87f3d09cfc46..67111d0038ff 100644
 --- a/js/src/vm/JSScript.cpp
 +++ b/js/src/vm/JSScript.cpp
 @@ -79,6 +79,10 @@
@@ -1793,10 +1794,10 @@ index 4c9106362d04..5e57dda2b61f 100644
    ss->delazificationMode_ = options.eagerDelazificationStrategy();
  
 diff --git a/js/src/vm/JSScript.h b/js/src/vm/JSScript.h
-index 5218cfb6af0b..ba5a4e2e1d19 100644
+index 2b041dd43e41..024aeb67488b 100644
 --- a/js/src/vm/JSScript.h
 +++ b/js/src/vm/JSScript.h
-@@ -1610,6 +1610,10 @@ class alignas(uintptr_t) PrivateScriptData final
+@@ -1612,6 +1612,10 @@ class MOZ_EMPTY_BASES alignas(uintptr_t) PrivateScriptData final
      return sizeof(PrivateScriptData);
    }
  
@@ -1807,7 +1808,7 @@ index 5218cfb6af0b..ba5a4e2e1d19 100644
    // Accessors for typed array spans.
    mozilla::Span<JS::GCCellPtr> gcthings() {
      Offset offset = offsetOfGCThings();
-@@ -1805,6 +1809,13 @@ class BaseScript : public gc::TenuredCellWithNonGCPointer<uint8_t> {
+@@ -1807,6 +1811,13 @@ class BaseScript : public gc::TenuredCellWithNonGCPointer<uint8_t> {
    UniquePtr<Weval> weval_ = {};
  #endif
  
@@ -1821,7 +1822,7 @@ index 5218cfb6af0b..ba5a4e2e1d19 100644
    // End of fields.
  
    BaseScript(uint8_t* stubEntry, JSFunction* function,
-@@ -1828,6 +1839,14 @@ class BaseScript : public gc::TenuredCellWithNonGCPointer<uint8_t> {
+@@ -1830,6 +1841,14 @@ class BaseScript : public gc::TenuredCellWithNonGCPointer<uint8_t> {
  
    bool isUsingInterpreterTrampoline(JSRuntime* rt) const;
  
@@ -1836,7 +1837,7 @@ index 5218cfb6af0b..ba5a4e2e1d19 100644
    // Canonical function for the script, if it has a function. For top-level
    // scripts this is nullptr.
    JSFunction* function() const { return function_; }
-@@ -1980,6 +1999,9 @@ class BaseScript : public gc::TenuredCellWithNonGCPointer<uint8_t> {
+@@ -1982,6 +2001,9 @@ class BaseScript : public gc::TenuredCellWithNonGCPointer<uint8_t> {
    static constexpr size_t offsetOfWarmUpData() {
      return offsetof(BaseScript, warmUpData_);
    }
@@ -1868,7 +1869,7 @@ index 210a0810f04c..dd6084d561d2 100644
    /* MatchPair buffer allocator: set pairs_ and pairCount_. */
    bool allocOrExpandArray(size_t pairCount);
 diff --git a/js/src/vm/NativeObject.cpp b/js/src/vm/NativeObject.cpp
-index 9630d9a1d388..7fac74559a2b 100644
+index 6986f5fa2fd5..dab3729792c0 100644
 --- a/js/src/vm/NativeObject.cpp
 +++ b/js/src/vm/NativeObject.cpp
 @@ -24,6 +24,9 @@
@@ -1881,7 +1882,7 @@ index 9630d9a1d388..7fac74559a2b 100644
  #include "gc/Nursery-inl.h"
  #include "vm/JSObject-inl.h"
  #include "vm/NativeObject-inl.h"
-@@ -1612,6 +1615,12 @@ bool js::NativeDefineProperty(JSContext* cx, Handle<NativeObject*> obj,
+@@ -1629,6 +1632,12 @@ bool js::NativeDefineProperty(JSContext* cx, Handle<NativeObject*> obj,
                                HandleId id, Handle<PropertyDescriptor> desc_,
                                ObjectOpResult& result) {
    desc_.assertValid();
@@ -1894,7 +1895,7 @@ index 9630d9a1d388..7fac74559a2b 100644
  
    // Section numbers and step numbers below refer to ES2025, draft rev
    // ac21460fedf4b926520b06c9820bdbebad596a8b.
-@@ -2470,6 +2479,12 @@ static bool NativeSetExistingDataProperty(JSContext* cx,
+@@ -2487,6 +2496,12 @@ static bool NativeSetExistingDataProperty(JSContext* cx,
  
    if (prop.isDataProperty()) {
      // The common path. Standard data property.
@@ -1907,7 +1908,7 @@ index 9630d9a1d388..7fac74559a2b 100644
      obj->setSlot(prop.slot(), v);
      return result.succeed();
    }
-@@ -2889,6 +2904,12 @@ bool js::NativeDeleteProperty(JSContext* cx, Handle<NativeObject*> obj,
+@@ -2906,6 +2921,12 @@ bool js::NativeDeleteProperty(JSContext* cx, Handle<NativeObject*> obj,
                                result)) {
      return false;
    }
@@ -1921,32 +1922,9 @@ index 9630d9a1d388..7fac74559a2b 100644
      return true;
    }
 diff --git a/js/src/vm/NativeObject.h b/js/src/vm/NativeObject.h
-index 8921156cd5a5..6550b1e1879d 100644
+index b13004c935be..89d0a1269c36 100644
 --- a/js/src/vm/NativeObject.h
 +++ b/js/src/vm/NativeObject.h
-@@ -374,18 +374,18 @@ class ObjectElements {
- 
-   uint32_t getInitializedLength() const { return initializedLength; }
- 
--  static int offsetOfFlags() {
-+  static constexpr int offsetOfFlags() {
-     return int(offsetof(ObjectElements, flags)) - int(sizeof(ObjectElements));
-   }
--  static int offsetOfInitializedLength() {
-+  static constexpr int offsetOfInitializedLength() {
-     return int(offsetof(ObjectElements, initializedLength)) -
-            int(sizeof(ObjectElements));
-   }
--  static int offsetOfCapacity() {
-+  static constexpr int offsetOfCapacity() {
-     return int(offsetof(ObjectElements, capacity)) -
-            int(sizeof(ObjectElements));
-   }
--  static int offsetOfLength() {
-+  static constexpr int offsetOfLength() {
-     return int(offsetof(ObjectElements, length)) - int(sizeof(ObjectElements));
-   }
- 
 @@ -1396,6 +1396,9 @@ class NativeObject : public JSObject {
      MOZ_ASSERT(ZoneHasRef(zoneFromAnyThread(), v));
      MOZ_ASSERT_IF(v.isMagic() && v.whyMagic() == JS_ELEMENTS_HOLE,
@@ -1967,7 +1945,7 @@ index 8921156cd5a5..6550b1e1879d 100644
      getSlotAddressUnchecked(slot)->init(this, HeapSlot::Slot, slot, value);
    }
  
-@@ -2023,7 +2029,9 @@ class NativeObject : public JSObject {
+@@ -2026,7 +2032,9 @@ class NativeObject : public JSObject {
    }
  
    /* JIT Accessors */
@@ -1978,7 +1956,7 @@ index 8921156cd5a5..6550b1e1879d 100644
    static size_t offsetOfFixedElements() {
      return sizeof(NativeObject) + sizeof(ObjectElements);
    }
-@@ -2047,7 +2055,9 @@ class NativeObject : public JSObject {
+@@ -2050,7 +2058,9 @@ class NativeObject : public JSObject {
      MOZ_ASSERT(offset % sizeof(Value) == 0);
      return offset / sizeof(Value);
    }
@@ -2045,7 +2023,7 @@ index 4274ea70d179..0904c6c0167d 100644
    MOZ_ASSERT_IF(bid, gc::GetUniqueIdInfallible(b) == bid);
  
 diff --git a/js/src/vm/RealmFuses.cpp b/js/src/vm/RealmFuses.cpp
-index 48e170a6a7e3..cbdd9753a2f3 100644
+index cb3f4deb2743..014f399b4934 100644
 --- a/js/src/vm/RealmFuses.cpp
 +++ b/js/src/vm/RealmFuses.cpp
 @@ -8,6 +8,9 @@
@@ -2058,9 +2036,9 @@ index 48e170a6a7e3..cbdd9753a2f3 100644
  #include "builtin/WeakMapObject.h"
  #include "builtin/WeakSetObject.h"
  #include "debugger/DebugScript.h"
-@@ -689,3 +692,25 @@ bool js::OptimizeWeakSetPrototypeAddFuse::checkInvariant(JSContext* cx) {
-   return ObjectHasDataPropertyFunction(proto, NameToId(cx->names().add),
-                                        WeakSetObject::add);
+@@ -762,3 +765,25 @@ InvalidatingRealmFuse* js::MaybeGetHasNoIndexedPropsFuse(NativeObject* proto) {
+   GuardFuse* fuse = proto->realm()->realmFuses.getFuseByIndex(*index);
+   return static_cast<InvalidatingRealmFuse*>(fuse);
  }
 +
 +#ifdef JS_EXTERNAL_COMPILER_HOOKS
@@ -2085,10 +2063,10 @@ index 48e170a6a7e3..cbdd9753a2f3 100644
 +}
 +#endif  // JS_EXTERNAL_COMPILER_HOOKS
 diff --git a/js/src/vm/RealmFuses.h b/js/src/vm/RealmFuses.h
-index aa4a5531d3d6..7a232614ca30 100644
+index 911f056cbe2f..5168220de7b1 100644
 --- a/js/src/vm/RealmFuses.h
 +++ b/js/src/vm/RealmFuses.h
-@@ -322,6 +322,28 @@ struct OptimizeWeakSetPrototypeAddFuse final : public RealmFuse {
+@@ -363,6 +363,28 @@ struct StringProtoHasNoIndexedPropsFuse final : public InvalidatingRealmFuse {
    virtual bool checkInvariant(JSContext* cx) override;
  };
  
@@ -2117,12 +2095,12 @@ index aa4a5531d3d6..7a232614ca30 100644
  #define FOR_EACH_REALM_FUSE(FUSE)                                              \
    FUSE(OptimizeGetIteratorFuse, optimizeGetIteratorFuse)                       \
    FUSE(OptimizeGetIteratorBytecodeFuse, optimizeGetIteratorBytecodeFuse)       \
-@@ -348,7 +370,8 @@ struct OptimizeWeakSetPrototypeAddFuse final : public RealmFuse {
-   FUSE(OptimizeMapPrototypeSetFuse, optimizeMapPrototypeSetFuse)               \
-   FUSE(OptimizeSetPrototypeAddFuse, optimizeSetPrototypeAddFuse)               \
-   FUSE(OptimizeWeakMapPrototypeSetFuse, optimizeWeakMapPrototypeSetFuse)       \
--  FUSE(OptimizeWeakSetPrototypeAddFuse, optimizeWeakSetPrototypeAddFuse)
-+  FUSE(OptimizeWeakSetPrototypeAddFuse, optimizeWeakSetPrototypeAddFuse)       \
+@@ -392,7 +414,8 @@ struct StringProtoHasNoIndexedPropsFuse final : public InvalidatingRealmFuse {
+   FUSE(OptimizeWeakSetPrototypeAddFuse, optimizeWeakSetPrototypeAddFuse)       \
+   FUSE(ObjectProtoHasNoIndexedPropsFuse, objectProtoHasNoIndexedPropsFuse)     \
+   FUSE(ArrayProtoHasNoIndexedPropsFuse, arrayProtoHasNoIndexedPropsFuse)       \
+-  FUSE(StringProtoHasNoIndexedPropsFuse, stringProtoHasNoIndexedPropsFuse)
++  FUSE(StringProtoHasNoIndexedPropsFuse, stringProtoHasNoIndexedPropsFuse)     \
 +  FOR_EACH_EXTERNAL_HOOKS_REALM_FUSE(FUSE)
  
  struct RealmFuses {
@@ -2241,10 +2219,10 @@ index 8aa5a354133a..6f13c6e5b491 100644
                                                  JSLinearString* input,
                                                  VectorMatchPairs& newPairs) {
 diff --git a/js/src/vm/Runtime.h b/js/src/vm/Runtime.h
-index 2a5bf1741d30..f3497dd2d643 100644
+index f020cdf89aa6..518d943d1c1b 100644
 --- a/js/src/vm/Runtime.h
 +++ b/js/src/vm/Runtime.h
-@@ -59,6 +59,11 @@
+@@ -57,6 +57,11 @@
  #include "wasm/WasmTypeDecls.h"
  
  struct JSAtomState;
@@ -2256,7 +2234,7 @@ index 2a5bf1741d30..f3497dd2d643 100644
  struct JSClass;
  struct JSErrorInterceptor;
  struct JSWrapObjectCallbacks;
-@@ -300,6 +305,13 @@ struct JSRuntime {
+@@ -298,6 +303,13 @@ struct JSRuntime {
  
    /* Space for interpreter frames. */
    js::MainThreadData<js::InterpreterStack> interpreterStack_;
@@ -2270,7 +2248,7 @@ index 2a5bf1741d30..f3497dd2d643 100644
  
  #ifdef ENABLE_PORTABLE_BASELINE_INTERP
    /* Space for portable baseline interpreter frames. */
-@@ -308,6 +320,13 @@ struct JSRuntime {
+@@ -306,6 +318,13 @@ struct JSRuntime {
  
   public:
    js::InterpreterStack& interpreterStack() { return interpreterStack_.ref(); }
@@ -2285,7 +2263,7 @@ index 2a5bf1741d30..f3497dd2d643 100644
    js::PortableBaselineStack& portableBaselineStack() {
      return portableBaselineStack_.ref();
 diff --git a/js/src/vm/Scope.h b/js/src/vm/Scope.h
-index 8b5f75ab3296..29b339bc6ff6 100644
+index 708fe2f83f9f..7192e354b41c 100644
 --- a/js/src/vm/Scope.h
 +++ b/js/src/vm/Scope.h
 @@ -387,6 +387,14 @@ class Scope : public gc::TenuredCellWithNonGCPointer<BaseScopeData> {
@@ -2304,10 +2282,10 @@ index 8b5f75ab3296..29b339bc6ff6 100644
      return kind() == ScopeKind::NamedLambda ||
             kind() == ScopeKind::StrictNamedLambda;
 diff --git a/js/src/vm/Shape.cpp b/js/src/vm/Shape.cpp
-index dd8aa1ba5d90..d759816c9112 100644
+index 3a42bf521040..cc92af9038b4 100644
 --- a/js/src/vm/Shape.cpp
 +++ b/js/src/vm/Shape.cpp
-@@ -136,6 +136,12 @@ bool js::NativeObject::toDictionaryMode(JSContext* cx,
+@@ -142,6 +142,12 @@ bool js::NativeObject::toDictionaryMode(JSContext* cx,
    gc::MaybeSleepForConcurrentMarkingDelays(cx);
  
    obj->setShape(shape);
@@ -2320,7 +2298,7 @@ index dd8aa1ba5d90..d759816c9112 100644
    MOZ_ASSERT(obj->inDictionaryMode());
  
    return true;
-@@ -345,7 +351,15 @@ bool NativeObject::addProperty(JSContext* cx, Handle<NativeObject*> obj,
+@@ -351,7 +357,15 @@ bool NativeObject::addProperty(JSContext* cx, Handle<NativeObject*> obj,
    }
  
    if (auto* shape = LookupShapeForAdd(obj->shape(), id, flags, slot)) {
@@ -2337,7 +2315,7 @@ index dd8aa1ba5d90..d759816c9112 100644
    }
  
    if (obj->inDictionaryMode()) {
-@@ -395,6 +409,11 @@ bool NativeObject::addProperty(JSContext* cx, Handle<NativeObject*> obj,
+@@ -401,6 +415,11 @@ bool NativeObject::addProperty(JSContext* cx, Handle<NativeObject*> obj,
    if (!obj->setShapeAndAddNewSlot(cx, newShape, *slot)) {
      return false;
    }
@@ -2349,7 +2327,7 @@ index dd8aa1ba5d90..d759816c9112 100644
  
    // Add the new shape to the old shape's shape cache, to optimize this shape
    // transition. Don't do this if we just allocated a new shape, because that
-@@ -528,6 +547,11 @@ bool NativeObject::changeProperty(JSContext* cx, Handle<NativeObject*> obj,
+@@ -534,6 +553,11 @@ bool NativeObject::changeProperty(JSContext* cx, Handle<NativeObject*> obj,
                                    uint32_t* slotOut) {
    MOZ_ASSERT(!id.isVoid());
  
@@ -2361,7 +2339,7 @@ index dd8aa1ba5d90..d759816c9112 100644
    AutoCheckShapeConsistency check(obj);
    AssertValidArrayIndex(obj, id);
    MOZ_ASSERT(!flags.isCustomDataProperty(),
-@@ -701,6 +725,11 @@ bool NativeObject::changeCustomDataPropAttributes(JSContext* cx,
+@@ -707,6 +731,11 @@ bool NativeObject::changeCustomDataPropAttributes(JSContext* cx,
    AssertValidArrayIndex(obj, id);
    AssertValidCustomDataProp(obj, flags);
  
@@ -2373,7 +2351,7 @@ index dd8aa1ba5d90..d759816c9112 100644
    Rooted<PropMap*> map(cx, obj->shape()->propMap());
    uint32_t mapLength = obj->shape()->propMapLength();
  
-@@ -850,6 +879,11 @@ bool NativeObject::removeProperty(JSContext* cx, Handle<NativeObject*> obj,
+@@ -856,6 +885,11 @@ bool NativeObject::removeProperty(JSContext* cx, Handle<NativeObject*> obj,
                                    HandleId id) {
    AutoCheckShapeConsistency check(obj);
  
@@ -2385,7 +2363,7 @@ index dd8aa1ba5d90..d759816c9112 100644
    Rooted<PropMap*> map(cx, obj->shape()->propMap());
    uint32_t mapLength = obj->shape()->propMapLength();
  
-@@ -1033,6 +1067,11 @@ bool NativeObject::freezeOrSealProperties(JSContext* cx,
+@@ -1039,6 +1073,11 @@ bool NativeObject::freezeOrSealProperties(JSContext* cx,
                                            IntegrityLevel level) {
    AutoCheckShapeConsistency check(obj);
  
@@ -2397,7 +2375,7 @@ index dd8aa1ba5d90..d759816c9112 100644
    if (!Watchtower::watchFreezeOrSeal(cx, obj, level)) {
      return false;
    }
-@@ -1121,6 +1160,14 @@ bool JSObject::setFlags(JSContext* cx, HandleObject obj, ObjectFlags flags) {
+@@ -1127,6 +1166,14 @@ bool JSObject::setFlags(JSContext* cx, HandleObject obj, ObjectFlags flags) {
    ObjectFlags objectFlags = obj->shape()->objectFlags();
    objectFlags.setFlags(flags);
  
@@ -2413,10 +2391,10 @@ index dd8aa1ba5d90..d759816c9112 100644
        obj->is<NativeObject>() ? obj->as<NativeObject>().numFixedSlots() : 0;
    return Shape::replaceShape(cx, obj, objectFlags, obj->shape()->proto(),
 diff --git a/js/src/vm/Shape.h b/js/src/vm/Shape.h
-index c89c5dc9e744..f9da9cf56b1a 100644
+index 6b661f6c53f3..618469c97c0d 100644
 --- a/js/src/vm/Shape.h
 +++ b/js/src/vm/Shape.h
-@@ -467,7 +467,7 @@ class Shape : public gc::CellWithTenuredGCPointer<gc::TenuredCell, BaseShape> {
+@@ -471,7 +471,7 @@ class Shape : public gc::CellWithTenuredGCPointer<gc::TenuredCell, BaseShape> {
      return offsetof(Shape, objectFlags_);
    }
  
@@ -2426,7 +2404,7 @@ index c89c5dc9e744..f9da9cf56b1a 100644
    }
  
 diff --git a/js/src/vm/SharedStencil.h b/js/src/vm/SharedStencil.h
-index d18d059aa876..39cfb07ad5de 100644
+index 6d6b0590605d..3695ab6aa569 100644
 --- a/js/src/vm/SharedStencil.h
 +++ b/js/src/vm/SharedStencil.h
 @@ -617,6 +617,15 @@ class alignas(uint32_t) ImmutableScriptData final
@@ -2464,10 +2442,10 @@ index a7fbff0c21ba..2245694b57e8 100644
    inline JSLinearString* getUnitString(JSContext* cx, char16_t c);
  
 diff --git a/js/src/vm/Watchtower.cpp b/js/src/vm/Watchtower.cpp
-index 6518f0bc00df..f28e83a41ba7 100644
+index e18dd6ee6d06..9c07f3b865ea 100644
 --- a/js/src/vm/Watchtower.cpp
 +++ b/js/src/vm/Watchtower.cpp
-@@ -454,6 +454,30 @@ static void MaybePopWeakSetPrototypeFuses(JSContext* cx, NativeObject* obj,
+@@ -484,6 +484,30 @@ static void MaybePopWeakSetPrototypeFuses(JSContext* cx, NativeObject* obj,
    }
  }
  
@@ -2498,7 +2476,7 @@ index 6518f0bc00df..f28e83a41ba7 100644
  static void MaybePopPromiseConstructorFuses(JSContext* cx, NativeObject* obj,
                                              jsid id) {
    if (obj != obj->global().maybeGetConstructor(JSProto_Promise)) {
-@@ -597,6 +621,12 @@ static void MaybePopRealmFuses(JSContext* cx, NativeObject* obj, jsid id) {
+@@ -627,6 +651,12 @@ static void MaybePopRealmFuses(JSContext* cx, NativeObject* obj, jsid id) {
    // Handle writes to WeakSet.prototype fuse properties.
    MaybePopWeakSetPrototypeFuses(cx, obj, id);
  

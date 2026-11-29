@@ -10,10 +10,10 @@ free() of an interior pointer of a posix_memalign block, which faults in dlfree
 cannot be shrunk.
 
 diff --git a/js/src/gc/BufferAllocator.cpp b/js/src/gc/BufferAllocator.cpp
-index a29759e3505a..b9d1590403aa 100644
+index 15e5d7b9e839..061aadf8299e 100644
 --- a/js/src/gc/BufferAllocator.cpp
 +++ b/js/src/gc/BufferAllocator.cpp
-@@ -3680,12 +3680,16 @@ void BufferAllocator::freeLarge(void* alloc) {
+@@ -3684,12 +3684,16 @@ void BufferAllocator::freeLarge(void* alloc) {
  
  bool BufferAllocator::shrinkLarge(LargeBuffer* buffer, size_t newBytes) {
    MOZ_ASSERT(IsLargeAllocSize(newBytes));

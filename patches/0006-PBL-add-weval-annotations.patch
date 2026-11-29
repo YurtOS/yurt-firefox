@@ -37,10 +37,10 @@ index 7343c8cc882b..067947fb3680 100644
  option(
      "--enable-aot-ics",
 diff --git a/js/src/gc/GC.cpp b/js/src/gc/GC.cpp
-index d9dff256f022..a095eaaa8c7f 100644
+index 3565aba13fd3..f83a630c72bc 100644
 --- a/js/src/gc/GC.cpp
 +++ b/js/src/gc/GC.cpp
-@@ -5815,6 +5815,16 @@ Realm* js::NewRealm(JSContext* cx, JSPrincipals* principals,
+@@ -5818,6 +5818,16 @@ Realm* js::NewRealm(JSContext* cx, JSPrincipals* principals,
      zone->compartments().infallibleAppend(compHolder.release());
    }
  
@@ -94,7 +94,7 @@ index 000000000000..cfc7bc5db63e
 +}
 +test();
 diff --git a/js/src/jit/BaselineCacheIRCompiler.cpp b/js/src/jit/BaselineCacheIRCompiler.cpp
-index bd11ae2028d5..fd09e42408bc 100644
+index d79015bbd406..17326d3c2daa 100644
 --- a/js/src/jit/BaselineCacheIRCompiler.cpp
 +++ b/js/src/jit/BaselineCacheIRCompiler.cpp
 @@ -27,6 +27,7 @@
@@ -105,7 +105,7 @@ index bd11ae2028d5..fd09e42408bc 100644
  
  #include "jit/JitScript-inl.h"
  #include "jit/MacroAssembler-inl.h"
-@@ -2126,6 +2127,11 @@ static bool LookupOrCompileStub(JSContext* cx, CacheKind kind,
+@@ -2132,6 +2133,11 @@ static bool LookupOrCompileStub(JSContext* cx, CacheKind kind,
                                               /* stubCode = */ nullptr)) {
        return false;
      }
@@ -117,7 +117,7 @@ index bd11ae2028d5..fd09e42408bc 100644
    }
    MOZ_ASSERT_IF(IsBaselineInterpreterEnabled(), code);
    MOZ_ASSERT(stubInfo);
-@@ -2309,7 +2315,14 @@ ICAttachResult js::jit::AttachBaselineCacheIRStubLocked(
+@@ -2315,7 +2321,14 @@ ICAttachResult js::jit::AttachBaselineCacheIRStubLocked(
    newStub->setTypeData(writer.typeData());
  
  #ifdef ENABLE_PORTABLE_BASELINE_INTERP
@@ -133,10 +133,10 @@ index bd11ae2028d5..fd09e42408bc 100644
  
    if (!lock.isSome()) {
 diff --git a/js/src/jit/CacheIR.cpp b/js/src/jit/CacheIR.cpp
-index 673280088d75..875649889f3b 100644
+index 40c5da5b2ed2..e98ca508c302 100644
 --- a/js/src/jit/CacheIR.cpp
 +++ b/js/src/jit/CacheIR.cpp
-@@ -16321,12 +16321,16 @@ AttachDecision BinaryArithIRGenerator::tryAttachStringConcat() {
+@@ -16368,12 +16368,16 @@ AttachDecision BinaryArithIRGenerator::tryAttachStringConcat() {
      return AttachDecision::NoAction;
    }
  
@@ -154,7 +154,7 @@ index 673280088d75..875649889f3b 100644
    ValOperandId lhsId(writer.setInputOperandId(0));
    ValOperandId rhsId(writer.setInputOperandId(1));
 diff --git a/js/src/jit/CacheIRCompiler.cpp b/js/src/jit/CacheIRCompiler.cpp
-index 969e69087fc4..8e99b6a55233 100644
+index 3d7fab5dc8f6..af8ab0133634 100644
 --- a/js/src/jit/CacheIRCompiler.cpp
 +++ b/js/src/jit/CacheIRCompiler.cpp
 @@ -46,6 +46,7 @@
@@ -328,10 +328,10 @@ index 6239ad9bd81a..da91b0527969 100644
  LICENSED_UNDER["arm"].paths = [
      "arm64/vixl",
 diff --git a/js/src/shell/js.cpp b/js/src/shell/js.cpp
-index 748036ae633d..1d7680aeda70 100644
+index a4ad626456a8..4e2fde7a6f1b 100644
 --- a/js/src/shell/js.cpp
 +++ b/js/src/shell/js.cpp
-@@ -12978,7 +12978,7 @@ Variant<JSAndShellContext, int> js::shell::ShellMain(int argc, char** argv,
+@@ -13007,7 +13007,7 @@ Variant<JSAndShellContext, int> js::shell::ShellMain(int argc, char** argv,
    }
  
    if (!JS::SetLoggingInterface(shellLoggingInterface)) {
@@ -341,7 +341,7 @@ index 748036ae633d..1d7680aeda70 100644
    char* logopts = getenv("MOZ_LOG");
    if (logopts) {
 diff --git a/js/src/vm/JSScript.cpp b/js/src/vm/JSScript.cpp
-index 1106b8c3bba0..4c9106362d04 100644
+index 4a9843b13fcb..87f3d09cfc46 100644
 --- a/js/src/vm/JSScript.cpp
 +++ b/js/src/vm/JSScript.cpp
 @@ -72,6 +72,7 @@
@@ -352,7 +352,7 @@ index 1106b8c3bba0..4c9106362d04 100644
  
  #include "vm/JSScript-inl.h"
  #ifdef MOZ_VTUNE
-@@ -2727,6 +2728,10 @@ bool JSScript::fullyInitFromStencil(
+@@ -2733,6 +2734,10 @@ bool JSScript::fullyInitFromStencil(
      }
    }
  
@@ -363,7 +363,7 @@ index 1106b8c3bba0..4c9106362d04 100644
    return true;
  }
  
-@@ -4012,3 +4017,9 @@ JS::ubi::Base::Size JS::ubi::Concrete<BaseScript>::size(
+@@ -4018,3 +4023,9 @@ JS::ubi::Base::Size JS::ubi::Concrete<BaseScript>::size(
  const char* JS::ubi::Concrete<BaseScript>::scriptFilename() const {
    return get().filename();
  }
@@ -374,10 +374,10 @@ index 1106b8c3bba0..4c9106362d04 100644
 +}
 +#endif
 diff --git a/js/src/vm/JSScript.h b/js/src/vm/JSScript.h
-index 239b31ee4ce1..5218cfb6af0b 100644
+index e8a5b25d78d8..2b041dd43e41 100644
 --- a/js/src/vm/JSScript.h
 +++ b/js/src/vm/JSScript.h
-@@ -90,6 +90,8 @@ struct CompilationStencilMerger;
+@@ -91,6 +91,8 @@ struct CompilationStencilMerger;
  class StencilXDR;
  }  // namespace frontend
  
@@ -386,7 +386,7 @@ index 239b31ee4ce1..5218cfb6af0b 100644
  class ScriptCounts {
   public:
    using PCCountsVector = mozilla::Vector<PCCounts, 0, SystemAllocPolicy>;
-@@ -1796,6 +1798,13 @@ class BaseScript : public gc::TenuredCellWithNonGCPointer<uint8_t> {
+@@ -1798,6 +1800,13 @@ class BaseScript : public gc::TenuredCellWithNonGCPointer<uint8_t> {
    // will be nullptr.
    RefPtr<js::SharedImmutableScriptData> sharedData_ = {};
  
@@ -400,7 +400,7 @@ index 239b31ee4ce1..5218cfb6af0b 100644
    // End of fields.
  
    BaseScript(uint8_t* stubEntry, JSFunction* function,
-@@ -1975,6 +1984,17 @@ class BaseScript : public gc::TenuredCellWithNonGCPointer<uint8_t> {
+@@ -1977,6 +1986,17 @@ class BaseScript : public gc::TenuredCellWithNonGCPointer<uint8_t> {
  #if defined(DEBUG) || defined(JS_JITSPEW)
    void dumpStringContent(js::GenericPrinter& out) const;
  #endif
@@ -658,7 +658,7 @@ index 000000000000..61aaa7e7907b
 +
 +#endif /* PortableBaselineInerpret_defs_h */
 diff --git a/js/src/vm/PortableBaselineInterpret.cpp b/js/src/vm/PortableBaselineInterpret.cpp
-index ec80deec911b..c0b5f9513263 100644
+index 606a31bc9d39..a6d5a22e900d 100644
 --- a/js/src/vm/PortableBaselineInterpret.cpp
 +++ b/js/src/vm/PortableBaselineInterpret.cpp
 @@ -57,6 +57,7 @@
@@ -861,7 +861,7 @@ index ec80deec911b..c0b5f9513263 100644
      DECLARE_CACHEOP_CASE(PblReturn);
      DECLARE_CACHEOP_CASE(GuardToObject);
      DECLARE_CACHEOP_CASE(GuardIsNullOrUndefined);
-@@ -859,7 +885,17 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
+@@ -860,7 +886,17 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
  #define CACHEOP_TRACE(name) \
    TRACE_PRINTF("cacheop (frame %p stub %p): " #name "\n", ctx.frame, cstub);
  
@@ -880,7 +880,7 @@ index ec80deec911b..c0b5f9513263 100644
  
  // We set a fixed bound on the number of icVals which is smaller than what IC
  // generators may use. As a result we can't evaluate an IC if it defines too
-@@ -870,23 +906,25 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
+@@ -871,23 +907,25 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
  #define BOUNDSCHECK(resultId) \
    if (resultId.id() >= ICRegs::kMaxICVals) FAIL_IC();
  
@@ -916,7 +916,7 @@ index ec80deec911b..c0b5f9513263 100644
      uint64_t retValue = 0;
      CacheOp cacheop;
  
-@@ -894,6 +932,8 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
+@@ -895,6 +933,8 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
      WRITE_VALUE_REG(1, Value::fromRawBits(arg1));
      WRITE_VALUE_REG(2, Value::fromRawBits(ctx.arg2));
  
@@ -925,7 +925,7 @@ index ec80deec911b..c0b5f9513263 100644
      DISPATCH_CACHEOP();
  
  #ifndef ENABLE_COMPUTED_GOTO_DISPATCH
-@@ -904,7 +944,7 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
+@@ -905,7 +945,7 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
  
        CACHEOP_CASE(PblReturn) {
          TRACE_PRINTF("stub successful!\n");
@@ -934,7 +934,7 @@ index ec80deec911b..c0b5f9513263 100644
        }
  
        CACHEOP_CASE(GuardToObject) {
-@@ -1902,7 +1942,7 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
+@@ -1903,7 +1943,7 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
            if (!SetElementMegamorphic<false>(cx, obj0, value0, value1,
                                              args.strict)) {
              ctx.error = PBIResult::Error;
@@ -943,7 +943,7 @@ index ec80deec911b..c0b5f9513263 100644
            }
          }
          DISPATCH_CACHEOP();
-@@ -2307,7 +2347,7 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
+@@ -2308,7 +2348,7 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
            if (!ctx.stack.check(sp, sizeof(StackVal) * (totalArgs + 7))) {
              ReportOverRecursed(ctx.frameMgr.cxForLocalUseOnly());
              ctx.error = PBIResult::Error;
@@ -952,7 +952,7 @@ index ec80deec911b..c0b5f9513263 100644
            }
  
            // Create `this` if we are constructing and this is a
-@@ -2333,7 +2373,7 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
+@@ -2334,7 +2374,7 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
                if (!js::CreateThis(cx, fun, newTargetRooted, GenericObject,
                                    &result)) {
                  ctx.error = PBIResult::Error;
@@ -961,7 +961,7 @@ index ec80deec911b..c0b5f9513263 100644
                }
                thisVal = result;
                // `callee` may have moved.
-@@ -2403,7 +2443,7 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
+@@ -2404,7 +2444,7 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
  
              if (!success) {
                ctx.error = PBIResult::Error;
@@ -970,7 +970,7 @@ index ec80deec911b..c0b5f9513263 100644
              }
              retValue = args[0].asRawBits();
            } else {
-@@ -2419,13 +2459,15 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
+@@ -2420,13 +2460,15 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
              ImmutableScriptData* isd = script->immutableScriptData();
              PBIResult result;
              Value ret;
@@ -990,7 +990,7 @@ index ec80deec911b..c0b5f9513263 100644
              }
              if (flags.isConstructing() && !ret.isObject()) {
                ret = args[0];
-@@ -2480,7 +2522,7 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
+@@ -2481,7 +2523,7 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
            if (!ctx.stack.check(sp, sizeof(StackVal) * 8)) {
              ReportOverRecursed(ctx.frameMgr.cxForLocalUseOnly());
              ctx.error = PBIResult::Error;
@@ -999,7 +999,7 @@ index ec80deec911b..c0b5f9513263 100644
            }
  
            // This will not be an Exit frame but a BaselineStub frame, so
-@@ -2508,12 +2550,15 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
+@@ -2509,12 +2551,15 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
            ImmutableScriptData* isd = script->immutableScriptData();
            PBIResult result;
            Value ret;
@@ -1019,7 +1019,7 @@ index ec80deec911b..c0b5f9513263 100644
            }
            retValue = ret.asRawBits();
          }
-@@ -2571,7 +2616,7 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
+@@ -2572,7 +2617,7 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
            if (!ctx.stack.check(sp, sizeof(StackVal) * (totalArgs + 6))) {
              ReportOverRecursed(ctx.frameMgr.cxForLocalUseOnly());
              ctx.error = PBIResult::Error;
@@ -1028,7 +1028,7 @@ index ec80deec911b..c0b5f9513263 100644
            }
  
            // This will not be an Exit frame but a BaselineStub frame, so
-@@ -2602,12 +2647,15 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
+@@ -2603,12 +2648,15 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
            ImmutableScriptData* isd = script->immutableScriptData();
            PBIResult result;
            Value ret;
@@ -1048,7 +1048,7 @@ index ec80deec911b..c0b5f9513263 100644
            }
            retValue = ret.asRawBits();
          }
-@@ -2865,7 +2913,7 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
+@@ -2867,7 +2915,7 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
            JSLinearString* result = LinearizeForCharAccess(cx, str);
            if (!result) {
              ctx.error = PBIResult::Error;
@@ -1057,7 +1057,7 @@ index ec80deec911b..c0b5f9513263 100644
            }
            WRITE_REG(resultId.id(), reinterpret_cast<uintptr_t>(result), STRING);
          }
-@@ -2887,7 +2935,7 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
+@@ -2889,7 +2937,7 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
            JSLinearString* result = LinearizeForCharAccess(cx, str);
            if (!result) {
              ctx.error = PBIResult::Error;
@@ -1066,7 +1066,7 @@ index ec80deec911b..c0b5f9513263 100644
            }
            WRITE_REG(resultId.id(), reinterpret_cast<uintptr_t>(result), STRING);
          }
-@@ -2932,7 +2980,7 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
+@@ -2934,7 +2982,7 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
              result = StringFromCharCode(cx, c);
              if (!result) {
                ctx.error = PBIResult::Error;
@@ -1075,7 +1075,7 @@ index ec80deec911b..c0b5f9513263 100644
              }
            }
            retValue = StringValue(result).asRawBits();
-@@ -3361,7 +3409,7 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
+@@ -3363,7 +3411,7 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
              retValue = StringValue(result).asRawBits();
            } else {
              ctx.error = PBIResult::Error;
@@ -1084,7 +1084,7 @@ index ec80deec911b..c0b5f9513263 100644
            }
          }
          PREDICT_RETURN();
-@@ -3400,7 +3448,7 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
+@@ -3402,7 +3450,7 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
                  }
                  if (!StringsEqual<EqualityKind::Equal>(cx, lhs, rhs, &result)) {
                    ctx.error = PBIResult::Error;
@@ -1093,7 +1093,7 @@ index ec80deec911b..c0b5f9513263 100644
                  }
                  break;
                case JSOp::Ne:
-@@ -3416,35 +3464,35 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
+@@ -3418,35 +3466,35 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
                  if (!StringsEqual<EqualityKind::NotEqual>(cx, lhs, rhs,
                                                            &result)) {
                    ctx.error = PBIResult::Error;
@@ -1134,7 +1134,7 @@ index ec80deec911b..c0b5f9513263 100644
                  }
                  break;
                default:
-@@ -3953,7 +4001,7 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
+@@ -3955,7 +4003,7 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
            ReservedRooted<Value> result(&ctx.state.value0);
            if (!NumberParseInt(cx, str0, radix, &result)) {
              ctx.error = PBIResult::Error;
@@ -1143,7 +1143,7 @@ index ec80deec911b..c0b5f9513263 100644
            }
            retValue = result.asRawBits();
          }
-@@ -4166,7 +4214,7 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
+@@ -4168,7 +4216,7 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
            auto* iter = GetIterator(cx, rootedObj);
            if (!iter) {
              ctx.error = PBIResult::Error;
@@ -1152,7 +1152,7 @@ index ec80deec911b..c0b5f9513263 100644
            }
            retValue = ObjectValue(*iter).asRawBits();
          }
-@@ -4228,7 +4276,7 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
+@@ -4230,7 +4278,7 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
                                                          args.allocKind, site);
            if (!result) {
              ctx.error = PBIResult::Error;
@@ -1161,7 +1161,7 @@ index ec80deec911b..c0b5f9513263 100644
            }
            retValue = ObjectValue(*result).asRawBits();
          }
-@@ -4253,7 +4301,7 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
+@@ -4255,7 +4303,7 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
                NewArrayObjectBaselineFallback(cx, arrayLength, allocKind, site);
            if (!result) {
              ctx.error = PBIResult::Error;
@@ -1170,7 +1170,7 @@ index ec80deec911b..c0b5f9513263 100644
            }
            retValue = ObjectValue(*result).asRawBits();
          }
-@@ -4277,7 +4325,7 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
+@@ -4279,7 +4327,7 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
                ArrayConstructorOneArg(cx, templateObjectRooted, length, site);
            if (!result) {
              ctx.error = PBIResult::Error;
@@ -1179,7 +1179,7 @@ index ec80deec911b..c0b5f9513263 100644
            }
            retValue = ObjectValue(*result).asRawBits();
          }
-@@ -4299,7 +4347,7 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
+@@ -4301,7 +4349,7 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
                cx, templateObjectRooted, length);
            if (!result) {
              ctx.error = PBIResult::Error;
@@ -1188,7 +1188,7 @@ index ec80deec911b..c0b5f9513263 100644
            }
            retValue = ObjectValue(*result).asRawBits();
          }
-@@ -4329,7 +4377,7 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
+@@ -4331,7 +4379,7 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
                lengthRooted);
            if (!result) {
              ctx.error = PBIResult::Error;
@@ -1197,7 +1197,7 @@ index ec80deec911b..c0b5f9513263 100644
            }
            retValue = ObjectValue(*result).asRawBits();
          }
-@@ -4352,7 +4400,7 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
+@@ -4354,7 +4402,7 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
                cx, templateObjectRooted, arrayRooted);
            if (!result) {
              ctx.error = PBIResult::Error;
@@ -1206,7 +1206,7 @@ index ec80deec911b..c0b5f9513263 100644
            }
            retValue = ObjectValue(*result).asRawBits();
          }
-@@ -4393,7 +4441,7 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
+@@ -4395,7 +4443,7 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
            if (!CallNativeGetter(cx, getterRooted, receiverRooted,
                                  &resultRooted)) {
              ctx.error = PBIResult::Error;
@@ -1215,7 +1215,7 @@ index ec80deec911b..c0b5f9513263 100644
            }
            retValue = resultRooted.asRawBits();
          }
-@@ -4421,7 +4469,7 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
+@@ -4423,7 +4471,7 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
            ReservedRooted<Value> rhsRooted(&ctx.state.value1, rhs);
            if (!CallNativeSetter(cx, setterRooted, receiverRooted, rhsRooted)) {
              ctx.error = PBIResult::Error;
@@ -1224,7 +1224,7 @@ index ec80deec911b..c0b5f9513263 100644
            }
          }
          PREDICT_RETURN();
-@@ -4515,7 +4563,7 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
+@@ -4517,7 +4565,7 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
            bool result = false;
            if (!StringIncludes(cx, str0, str1, &result)) {
              ctx.error = PBIResult::Error;
@@ -1233,7 +1233,7 @@ index ec80deec911b..c0b5f9513263 100644
            }
            retValue = BooleanValue(result).asRawBits();
          }
-@@ -4536,7 +4584,7 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
+@@ -4538,7 +4586,7 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
            int32_t result = 0;
            if (!StringIndexOf(cx, str0, str1, &result)) {
              ctx.error = PBIResult::Error;
@@ -1242,7 +1242,7 @@ index ec80deec911b..c0b5f9513263 100644
            }
            retValue = Int32Value(result).asRawBits();
          }
-@@ -4557,7 +4605,7 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
+@@ -4559,7 +4607,7 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
            int32_t result = 0;
            if (!StringLastIndexOf(cx, str0, str1, &result)) {
              ctx.error = PBIResult::Error;
@@ -1251,7 +1251,7 @@ index ec80deec911b..c0b5f9513263 100644
            }
            retValue = Int32Value(result).asRawBits();
          }
-@@ -4578,7 +4626,7 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
+@@ -4580,7 +4628,7 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
            bool result = false;
            if (!StringStartsWith(cx, str0, str1, &result)) {
              ctx.error = PBIResult::Error;
@@ -1260,7 +1260,7 @@ index ec80deec911b..c0b5f9513263 100644
            }
            retValue = BooleanValue(result).asRawBits();
          }
-@@ -4599,7 +4647,7 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
+@@ -4601,7 +4649,7 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
            bool result = false;
            if (!StringEndsWith(cx, str0, str1, &result)) {
              ctx.error = PBIResult::Error;
@@ -1269,7 +1269,7 @@ index ec80deec911b..c0b5f9513263 100644
            }
            retValue = BooleanValue(result).asRawBits();
          }
-@@ -4615,7 +4663,7 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
+@@ -4617,7 +4665,7 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
            auto* result = StringToLowerCase(cx, str);
            if (!result) {
              ctx.error = PBIResult::Error;
@@ -1278,7 +1278,7 @@ index ec80deec911b..c0b5f9513263 100644
            }
            retValue = StringValue(result).asRawBits();
          }
-@@ -4631,7 +4679,7 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
+@@ -4633,7 +4681,7 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
            auto* result = StringToUpperCase(cx, str);
            if (!result) {
              ctx.error = PBIResult::Error;
@@ -1287,7 +1287,7 @@ index ec80deec911b..c0b5f9513263 100644
            }
            retValue = StringValue(result).asRawBits();
          }
-@@ -4648,7 +4696,7 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
+@@ -4650,7 +4698,7 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
            auto* result = StringTrim(cx, str0);
            if (!result) {
              ctx.error = PBIResult::Error;
@@ -1296,7 +1296,7 @@ index ec80deec911b..c0b5f9513263 100644
            }
            retValue = StringValue(result).asRawBits();
          }
-@@ -4665,7 +4713,7 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
+@@ -4667,7 +4715,7 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
            auto* result = StringTrimStart(cx, str0);
            if (!result) {
              ctx.error = PBIResult::Error;
@@ -1305,7 +1305,7 @@ index ec80deec911b..c0b5f9513263 100644
            }
            retValue = StringValue(result).asRawBits();
          }
-@@ -4682,7 +4730,7 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
+@@ -4684,7 +4732,7 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
            auto* result = StringTrimEnd(cx, str0);
            if (!result) {
              ctx.error = PBIResult::Error;
@@ -1314,7 +1314,7 @@ index ec80deec911b..c0b5f9513263 100644
            }
            retValue = StringValue(result).asRawBits();
          }
-@@ -4703,7 +4751,7 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
+@@ -4705,7 +4753,7 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
            auto* result = SubstringKernel(cx, str0, begin, length);
            if (!result) {
              ctx.error = PBIResult::Error;
@@ -1323,7 +1323,7 @@ index ec80deec911b..c0b5f9513263 100644
            }
            retValue = StringValue(result).asRawBits();
          }
-@@ -4728,7 +4776,7 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
+@@ -4730,7 +4778,7 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
            auto* result = StringReplace(cx, str0, str1, str2);
            if (!result) {
              ctx.error = PBIResult::Error;
@@ -1332,7 +1332,7 @@ index ec80deec911b..c0b5f9513263 100644
            }
            retValue = StringValue(result).asRawBits();
          }
-@@ -4749,7 +4797,7 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
+@@ -4751,7 +4799,7 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
            auto* result = StringSplitString(cx, str0, str1, INT32_MAX);
            if (!result) {
              ctx.error = PBIResult::Error;
@@ -1341,7 +1341,7 @@ index ec80deec911b..c0b5f9513263 100644
            }
            retValue = ObjectValue(*result).asRawBits();
          }
-@@ -4789,7 +4837,7 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
+@@ -4791,7 +4839,7 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
              auto* result = Int32ToStringPure(cx, idInt);
              if (!result) {
                ctx.error = PBIResult::Error;
@@ -1350,7 +1350,7 @@ index ec80deec911b..c0b5f9513263 100644
              }
              WRITE_VALUE_REG(resultId.id(), StringValue(result));
            }
-@@ -4807,7 +4855,7 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
+@@ -4809,7 +4857,7 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
            auto* result = NewStringIterator(cx);
            if (!result) {
              ctx.error = PBIResult::Error;
@@ -1359,7 +1359,7 @@ index ec80deec911b..c0b5f9513263 100644
            }
            retValue = ObjectValue(*result).asRawBits();
          }
-@@ -4882,7 +4930,7 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
+@@ -4884,7 +4932,7 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
            bool result;
            if (!IsPossiblyWrappedTypedArray(cx, obj, &result)) {
              ctx.error = PBIResult::Error;
@@ -1368,7 +1368,7 @@ index ec80deec911b..c0b5f9513263 100644
            }
            retValue = BooleanValue(result).asRawBits();
          } else {
-@@ -4975,7 +5023,7 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
+@@ -4977,7 +5025,7 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
            if (!SetPropertyMegamorphic<false>(cx, objRooted, idRooted, valRooted,
                                               strict)) {
              ctx.error = PBIResult::Error;
@@ -1377,7 +1377,7 @@ index ec80deec911b..c0b5f9513263 100644
            }
          }
  
-@@ -5019,7 +5067,7 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
+@@ -5021,7 +5069,7 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
            auto* result = ArrayJoin(cx, obj0, str0);
            if (!result) {
              ctx.error = PBIResult::Error;
@@ -1386,7 +1386,7 @@ index ec80deec911b..c0b5f9513263 100644
            }
            retValue = StringValue(result).asRawBits();
          }
-@@ -5039,7 +5087,7 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
+@@ -5041,7 +5089,7 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
            ReservedRooted<Value> value0(&ctx.state.value0, rhs);
            if (!SetArrayLength(cx, obj0, value0, strict)) {
              ctx.error = PBIResult::Error;
@@ -1395,7 +1395,7 @@ index ec80deec911b..c0b5f9513263 100644
            }
          }
          PREDICT_RETURN();
-@@ -5056,7 +5104,7 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
+@@ -5058,7 +5106,7 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
            auto* result = ObjectKeys(cx, obj0);
            if (!result) {
              ctx.error = PBIResult::Error;
@@ -1404,7 +1404,7 @@ index ec80deec911b..c0b5f9513263 100644
            }
            retValue = ObjectValue(*result).asRawBits();
          }
-@@ -5074,7 +5122,7 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
+@@ -5076,7 +5124,7 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
            auto* result = ObjectCreateWithTemplate(cx, templateRooted);
            if (!result) {
              ctx.error = PBIResult::Error;
@@ -1413,7 +1413,7 @@ index ec80deec911b..c0b5f9513263 100644
            }
            retValue = ObjectValue(*result).asRawBits();
          }
-@@ -5112,7 +5160,7 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
+@@ -5114,7 +5162,7 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
            auto* result = Int32ToStringWithBase<CanGC>(cx, input, base, true);
            if (!result) {
              ctx.error = PBIResult::Error;
@@ -1422,7 +1422,7 @@ index ec80deec911b..c0b5f9513263 100644
            }
            retValue = StringValue(result).asRawBits();
          }
-@@ -5147,7 +5195,7 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
+@@ -5149,7 +5197,7 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
            PUSH_IC_FRAME();
            if (!GetFirstDollarIndexRaw(cx, str, &result)) {
              ctx.error = PBIResult::Error;
@@ -1431,7 +1431,7 @@ index ec80deec911b..c0b5f9513263 100644
            }
            retValue = Int32Value(result).asRawBits();
          }
-@@ -5211,7 +5259,7 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
+@@ -5213,7 +5261,7 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
            }
            if (!result) {
              ctx.error = PBIResult::Error;
@@ -1440,7 +1440,7 @@ index ec80deec911b..c0b5f9513263 100644
            }
  
            retValue = ObjectValue(*result).asRawBits();
-@@ -5242,7 +5290,7 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
+@@ -5244,7 +5292,7 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
              if (!RegExpMatcherRaw(cx, regexpRooted, inputRooted, lastIndex,
                                    nullptr, &result)) {
                ctx.error = PBIResult::Error;
@@ -1449,16 +1449,16 @@ index ec80deec911b..c0b5f9513263 100644
              }
              retValue = result.asRawBits();
            } else {
-@@ -5250,7 +5298,7 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
+@@ -5252,7 +5300,7 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
              if (!RegExpSearcherRaw(cx, regexpRooted, inputRooted, lastIndex,
-                                    nullptr, &result)) {
+                                    &result)) {
                ctx.error = PBIResult::Error;
 -              return IC_ERROR_SENTINEL();
 +              RETURN_IC(IC_ERROR_SENTINEL());
              }
              retValue = Int32Value(result).asRawBits();
            }
-@@ -5280,7 +5328,7 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
+@@ -5282,7 +5330,7 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
            bool result = false;
            if (!RegExpHasCaptureGroups(cx, regexpRooted, inputRooted, &result)) {
              ctx.error = PBIResult::Error;
@@ -1467,7 +1467,7 @@ index ec80deec911b..c0b5f9513263 100644
            }
            retValue = BooleanValue(result).asRawBits();
          }
-@@ -5306,7 +5354,7 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
+@@ -5308,7 +5356,7 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
            if (!RegExpBuiltinExecMatchFromJit(cx, regexpRooted, inputRooted,
                                               nullptr, &output)) {
              ctx.error = PBIResult::Error;
@@ -1476,7 +1476,7 @@ index ec80deec911b..c0b5f9513263 100644
            }
            retValue = output.asRawBits();
          }
-@@ -5332,7 +5380,7 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
+@@ -5334,7 +5382,7 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
            if (!RegExpBuiltinExecTestFromJit(cx, regexpRooted, inputRooted,
                                              &result)) {
              ctx.error = PBIResult::Error;
@@ -1485,7 +1485,7 @@ index ec80deec911b..c0b5f9513263 100644
            }
            retValue = BooleanValue(result).asRawBits();
          }
-@@ -5360,7 +5408,7 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
+@@ -5362,7 +5410,7 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
            auto* result = NewRegExpStringIterator(cx);
            if (!result) {
              ctx.error = PBIResult::Error;
@@ -1494,7 +1494,7 @@ index ec80deec911b..c0b5f9513263 100644
            }
            retValue = ObjectValue(*result).asRawBits();
          }
-@@ -5380,7 +5428,7 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
+@@ -5382,7 +5430,7 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
            ReservedRooted<Value> result(&ctx.state.value0, UndefinedValue());
            if (!GetSparseElementHelper(cx, nobjRooted, index, &result)) {
              ctx.error = PBIResult::Error;
@@ -1503,7 +1503,7 @@ index ec80deec911b..c0b5f9513263 100644
            }
            retValue = result.asRawBits();
          }
-@@ -5406,6 +5454,8 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
+@@ -5408,6 +5456,8 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, ICStub* stub,
  #undef CACHEOP_UNIMPL
  
  next_ic:
@@ -1512,7 +1512,7 @@ index ec80deec911b..c0b5f9513263 100644
    TRACE_PRINTF("IC failed; next IC\n");
    return CallNextIC(arg0, arg1, stub, ctx);
  }
-@@ -5760,7 +5810,7 @@ uint8_t* GetPortableFallbackStub(BaselineICFallbackKind kind) {
+@@ -5762,7 +5812,7 @@ uint8_t* GetPortableFallbackStub(BaselineICFallbackKind kind) {
  }
  
  uint8_t* GetICInterpreter() {
@@ -1521,7 +1521,7 @@ index ec80deec911b..c0b5f9513263 100644
  }
  
  /*
-@@ -5769,34 +5819,34 @@ uint8_t* GetICInterpreter() {
+@@ -5771,34 +5821,34 @@ uint8_t* GetICInterpreter() {
   * -----------------------------------------------
   */
  
@@ -1570,7 +1570,7 @@ index ec80deec911b..c0b5f9513263 100644
  
  #define LABEL(op) (&&label_##op)
  #ifdef ENABLE_COMPUTED_GOTO_DISPATCH
-@@ -5806,29 +5856,24 @@ static EnvironmentObject& getEnvironmentFromCoordinate(
+@@ -5808,29 +5858,24 @@ static EnvironmentObject& getEnvironmentFromCoordinate(
      goto* addresses[*pc]
  #else
  #  define CASE(op) label_##op : case JSOp::op:
@@ -1608,7 +1608,7 @@ index ec80deec911b..c0b5f9513263 100644
  #define IC_SET_VAL_ARG(index, expr) ic_arg##index = (expr).asRawBits();
  #define IC_SET_OBJ_ARG(index, expr) \
    ic_arg##index = reinterpret_cast<uint64_t>(expr);
-@@ -5836,10 +5881,10 @@ static EnvironmentObject& getEnvironmentFromCoordinate(
+@@ -5838,10 +5883,10 @@ static EnvironmentObject& getEnvironmentFromCoordinate(
  #define IC_PUSH_RESULT() VIRTPUSH(StackVal(ic_ret));
  
  #if !defined(TRACE_INTERP)
@@ -1623,7 +1623,7 @@ index ec80deec911b..c0b5f9513263 100644
      }
  #else
  #  define PREDICT_NEXT(op)
-@@ -5864,14 +5909,19 @@ static EnvironmentObject& getEnvironmentFromCoordinate(
+@@ -5866,14 +5911,19 @@ static EnvironmentObject& getEnvironmentFromCoordinate(
  
  #define NEXT_IC() icEntry++
  
@@ -1645,7 +1645,7 @@ index ec80deec911b..c0b5f9513263 100644
      ic_result = ctx.error;                                                   \
      goto ic_fail;                                                            \
    }                                                                          \
-@@ -5896,12 +5946,15 @@ static EnvironmentObject& getEnvironmentFromCoordinate(
+@@ -5898,12 +5948,15 @@ static EnvironmentObject& getEnvironmentFromCoordinate(
      Stack::handleMut(&sp[(index)]); \
    })
  
@@ -1667,7 +1667,7 @@ index ec80deec911b..c0b5f9513263 100644
  #define RESTART(code)                                                 \
    if (!IsRestart) {                                                   \
      TRACE_PRINTF("Restarting (code %d sp %p fp %p)\n", int(code), sp, \
-@@ -5914,14 +5967,26 @@ PBIResult PortableBaselineInterpret(
+@@ -5916,14 +5969,26 @@ PBIResult PortableBaselineInterpret(
  #define GOTO_ERROR()           \
    do {                         \
      SYNCSP();                  \
@@ -1694,7 +1694,7 @@ index ec80deec911b..c0b5f9513263 100644
    isd = new_script->immutableScriptData();                          \
    icEntries = frame->icScript()->icEntries();                       \
    icEntry = frame->interpreterICEntry();                            \
-@@ -5941,6 +6006,7 @@ PBIResult PortableBaselineInterpret(
+@@ -5943,6 +6008,7 @@ PBIResult PortableBaselineInterpret(
    BaselineFrame* frame = restartFrame;
    StackVal* entryFrame = restartEntryFrame;
    jsbytecode* entryPC = restartEntryPC;
@@ -1702,7 +1702,7 @@ index ec80deec911b..c0b5f9513263 100644
  
    if (!IsRestart) {
      PUSHNATIVE(StackValNative(nullptr));  // Fake return address.
-@@ -5954,18 +6020,54 @@ PBIResult PortableBaselineInterpret(
+@@ -5956,18 +6022,54 @@ PBIResult PortableBaselineInterpret(
      entryPC = pc;
    }
  
@@ -1762,7 +1762,7 @@ index ec80deec911b..c0b5f9513263 100644
    if (IsRestart) {
      ic_result = restartCode;
      TRACE_PRINTF(
-@@ -5997,11 +6099,13 @@ PBIResult PortableBaselineInterpret(
+@@ -5999,11 +6101,13 @@ PBIResult PortableBaselineInterpret(
    }
    ret->setUndefined();
  
@@ -1781,7 +1781,7 @@ index ec80deec911b..c0b5f9513263 100644
    }
  
    if (CalleeTokenIsFunction(frame->calleeToken())) {
-@@ -6018,37 +6122,43 @@ PBIResult PortableBaselineInterpret(
+@@ -6020,37 +6124,43 @@ PBIResult PortableBaselineInterpret(
    }
  
    // The debug prologue can't run until the function environment is set up.
@@ -1842,7 +1842,7 @@ index ec80deec911b..c0b5f9513263 100644
    while (true) {
      DEBUG_CHECK();
  
-@@ -6323,7 +6433,8 @@ PBIResult PortableBaselineInterpret(
+@@ -6325,7 +6435,8 @@ PBIResult PortableBaselineInterpret(
            result = Value::fromRawBits(ic_ret).toBoolean();
          }
          int32_t jumpOffset = GET_JUMP_OFFSET(pc);
@@ -1852,7 +1852,7 @@ index ec80deec911b..c0b5f9513263 100644
            ADVANCE(jumpOffset);
            PREDICT_NEXT(JumpTarget);
            PREDICT_NEXT(LoopHead);
-@@ -6349,7 +6460,8 @@ PBIResult PortableBaselineInterpret(
+@@ -6351,7 +6462,8 @@ PBIResult PortableBaselineInterpret(
            result = Value::fromRawBits(ic_ret).toBoolean();
          }
          int32_t jumpOffset = GET_JUMP_OFFSET(pc);
@@ -1862,7 +1862,7 @@ index ec80deec911b..c0b5f9513263 100644
            ADVANCE(jumpOffset);
            PREDICT_NEXT(JumpTarget);
            PREDICT_NEXT(LoopHead);
-@@ -6377,7 +6489,8 @@ PBIResult PortableBaselineInterpret(
+@@ -6379,7 +6491,8 @@ PBIResult PortableBaselineInterpret(
            result = Value::fromRawBits(ic_ret).toBoolean();
          }
          int32_t jumpOffset = GET_JUMP_OFFSET(pc);
@@ -1872,7 +1872,7 @@ index ec80deec911b..c0b5f9513263 100644
            ADVANCE(jumpOffset);
            PREDICT_NEXT(JumpTarget);
            PREDICT_NEXT(LoopHead);
-@@ -6405,7 +6518,8 @@ PBIResult PortableBaselineInterpret(
+@@ -6407,7 +6520,8 @@ PBIResult PortableBaselineInterpret(
            result = Value::fromRawBits(ic_ret).toBoolean();
          }
          int32_t jumpOffset = GET_JUMP_OFFSET(pc);
@@ -1882,7 +1882,7 @@ index ec80deec911b..c0b5f9513263 100644
            ADVANCE(jumpOffset);
            PREDICT_NEXT(JumpTarget);
            PREDICT_NEXT(LoopHead);
-@@ -7740,6 +7854,10 @@ PBIResult PortableBaselineInterpret(
+@@ -7742,6 +7856,10 @@ PBIResult PortableBaselineInterpret(
          uint32_t argc = GET_ARGC(pc);
          do {
            {
@@ -1893,7 +1893,7 @@ index ec80deec911b..c0b5f9513263 100644
              // CallArgsFromSp would be called with
              // - numValues = argc + 2 + constructing
              // - stackSlots = argc + constructing
-@@ -7799,6 +7917,10 @@ PBIResult PortableBaselineInterpret(
+@@ -7801,6 +7919,10 @@ PBIResult PortableBaselineInterpret(
                TRACE_PRINTF("missed fastpath: not enough arguments\n");
                break;
              }
@@ -1904,7 +1904,7 @@ index ec80deec911b..c0b5f9513263 100644
  
              // Fast-path: function, interpreted, has JitScript, same realm, no
              // argument underflow.
-@@ -7876,10 +7998,11 @@ PBIResult PortableBaselineInterpret(
+@@ -7878,10 +8000,11 @@ PBIResult PortableBaselineInterpret(
              ctx.frameMgr.switchToFrame(frame);
              ctx.frame = frame;
              // 6. Set up PC and SP for callee.
@@ -1918,7 +1918,7 @@ index ec80deec911b..c0b5f9513263 100644
                PUSH_EXIT_FRAME();
                ReportOverRecursed(ctx.frameMgr.cxForLocalUseOnly());
                GOTO_ERROR();
-@@ -7937,6 +8060,8 @@ PBIResult PortableBaselineInterpret(
+@@ -7939,6 +8062,8 @@ PBIResult PortableBaselineInterpret(
  
          // Slow path: use the IC!
          ic_arg0 = argc;
@@ -1927,7 +1927,7 @@ index ec80deec911b..c0b5f9513263 100644
          ctx.icregs.extraArgs = 2 + constructing;
          INVOKE_IC(Call, false);
          VIRTPOPN(argc + 2 + constructing);
-@@ -7963,6 +8088,8 @@ PBIResult PortableBaselineInterpret(
+@@ -7965,6 +8090,8 @@ PBIResult PortableBaselineInterpret(
        CASE(SpreadNew) {
          static_assert(JSOpLength_SpreadSuperCall == JSOpLength_SpreadNew);
          ic_arg0 = 1;
@@ -1936,7 +1936,7 @@ index ec80deec911b..c0b5f9513263 100644
          ctx.icregs.extraArgs = 3;
          INVOKE_IC(SpreadCall, false);
          VIRTPOPN(4);
-@@ -8265,7 +8392,9 @@ PBIResult PortableBaselineInterpret(
+@@ -8267,7 +8394,9 @@ PBIResult PortableBaselineInterpret(
        }
  
        CASE(Coalesce) {
@@ -1947,7 +1947,7 @@ index ec80deec911b..c0b5f9513263 100644
            ADVANCE(GET_JUMP_OFFSET(pc));
            DISPATCH();
          } else {
-@@ -8275,7 +8404,8 @@ PBIResult PortableBaselineInterpret(
+@@ -8277,7 +8406,8 @@ PBIResult PortableBaselineInterpret(
  
        CASE(Case) {
          bool cond = VIRTPOP().asValue().toBoolean();
@@ -1957,7 +1957,7 @@ index ec80deec911b..c0b5f9513263 100644
            VIRTPOP();
            ADVANCE(GET_JUMP_OFFSET(pc));
            DISPATCH();
-@@ -8305,7 +8435,8 @@ PBIResult PortableBaselineInterpret(
+@@ -8307,7 +8437,8 @@ PBIResult PortableBaselineInterpret(
          }
  
          if (i >= low && i <= high) {
@@ -1967,7 +1967,7 @@ index ec80deec911b..c0b5f9513263 100644
            uint32_t firstResumeIndex = GET_RESUMEINDEX(pc + 3 * JUMP_OFFSET_LEN);
            pc = entryPC + resumeOffsets[firstResumeIndex + idx];
            DISPATCH();
-@@ -8340,28 +8471,29 @@ PBIResult PortableBaselineInterpret(
+@@ -8342,28 +8473,29 @@ PBIResult PortableBaselineInterpret(
          }
          from_unwind = false;
  
@@ -2003,7 +2003,7 @@ index ec80deec911b..c0b5f9513263 100644
            TRACE_PRINTF(" sp -> %p, fp -> %p, frame -> %p\n", sp, ctx.stack.fp,
                         frame);
            ctx.frameMgr.switchToFrame(frame);
-@@ -8516,13 +8648,14 @@ PBIResult PortableBaselineInterpret(
+@@ -8518,13 +8650,14 @@ PBIResult PortableBaselineInterpret(
        }
        CASE(InitLexical) {
          uint32_t i = GET_LOCALNO(pc);
@@ -2020,7 +2020,7 @@ index ec80deec911b..c0b5f9513263 100644
          obj.setAliasedBinding(ec, VIRTSP(0).asValue());
          END_OP(InitAliasedLexical);
        }
-@@ -8627,7 +8760,8 @@ PBIResult PortableBaselineInterpret(
+@@ -8629,7 +8762,8 @@ PBIResult PortableBaselineInterpret(
          static_assert(JSOpLength_GetAliasedVar ==
                        JSOpLength_GetAliasedDebugVar);
          EnvironmentCoordinate ec = EnvironmentCoordinate(pc);
@@ -2030,7 +2030,7 @@ index ec80deec911b..c0b5f9513263 100644
          VIRTPUSH(StackVal(obj.aliasedBinding(ec)));
          END_OP(GetAliasedVar);
        }
-@@ -8722,7 +8856,8 @@ PBIResult PortableBaselineInterpret(
+@@ -8724,7 +8858,8 @@ PBIResult PortableBaselineInterpret(
  
        CASE(SetAliasedVar) {
          EnvironmentCoordinate ec = EnvironmentCoordinate(pc);
@@ -2040,7 +2040,7 @@ index ec80deec911b..c0b5f9513263 100644
          MOZ_ASSERT(!IsUninitializedLexical(obj.aliasedBinding(ec)));
          obj.setAliasedBinding(ec, VIRTSP(0).asValue());
          END_OP(SetAliasedVar);
-@@ -9028,11 +9163,13 @@ PBIResult PortableBaselineInterpret(
+@@ -9030,11 +9165,13 @@ PBIResult PortableBaselineInterpret(
          END_OP(Unpick);
        }
        CASE(DebugCheckSelfHosted) {
@@ -2059,7 +2059,7 @@ index ec80deec911b..c0b5f9513263 100644
            }
          }
          END_OP(DebugCheckSelfHosted);
-@@ -9060,9 +9197,15 @@ PBIResult PortableBaselineInterpret(
+@@ -9062,9 +9199,15 @@ PBIResult PortableBaselineInterpret(
  restart:
    // This is a `goto` target so that we exit any on-stack exit frames
    // before restarting, to match previous behavior.
@@ -2078,7 +2078,7 @@ index ec80deec911b..c0b5f9513263 100644
  
  error:
    TRACE_PRINTF("HandleException: frame %p\n", frame);
-@@ -9091,7 +9234,7 @@ error:
+@@ -9093,7 +9236,7 @@ error:
        case ExceptionResumeKind::Finally:
          RESET_PC(frame->interpreterPC(), frame->script());
          ctx.stack.fp = reinterpret_cast<StackVal*>(rfe.framePointer);
@@ -2087,7 +2087,7 @@ index ec80deec911b..c0b5f9513263 100644
          TRACE_PRINTF(" -> finally to pc %p\n", pc);
          VIRTPUSH(StackVal(rfe.exception));
          VIRTPUSH(StackVal(rfe.exceptionStack));
-@@ -9127,6 +9270,8 @@ error:
+@@ -9129,6 +9272,8 @@ error:
    DISPATCH();
  
  ic_fail:
@@ -2096,7 +2096,7 @@ index ec80deec911b..c0b5f9513263 100644
    RESTART(ic_result);
    switch (ic_result) {
      case PBIResult::Ok:
-@@ -9148,7 +9293,7 @@ unwind:
+@@ -9150,7 +9295,7 @@ unwind:
      TRACE_PRINTF(" -> returning\n");
      return PBIResult::Unwind;
    }
@@ -2105,7 +2105,7 @@ index ec80deec911b..c0b5f9513263 100644
    ctx.stack.fp = ctx.stack.unwindingFP;
    frame = reinterpret_cast<BaselineFrame*>(
        reinterpret_cast<uintptr_t>(ctx.stack.fp) - BaselineFrame::Size());
-@@ -9168,7 +9313,7 @@ unwind_error:
+@@ -9170,7 +9315,7 @@ unwind_error:
        reinterpret_cast<uintptr_t>(entryFrame) + BaselineFrame::Size()) {
      return PBIResult::Error;
    }
@@ -2114,7 +2114,7 @@ index ec80deec911b..c0b5f9513263 100644
    ctx.stack.fp = ctx.stack.unwindingFP;
    frame = reinterpret_cast<BaselineFrame*>(
        reinterpret_cast<uintptr_t>(ctx.stack.fp) - BaselineFrame::Size());
-@@ -9186,10 +9331,10 @@ unwind_ret:
+@@ -9188,10 +9333,10 @@ unwind_ret:
    }
    if (reinterpret_cast<uintptr_t>(ctx.stack.unwindingFP) ==
        reinterpret_cast<uintptr_t>(entryFrame) + BaselineFrame::Size()) {
@@ -2127,7 +2127,7 @@ index ec80deec911b..c0b5f9513263 100644
    ctx.stack.fp = ctx.stack.unwindingFP;
    frame = reinterpret_cast<BaselineFrame*>(
        reinterpret_cast<uintptr_t>(ctx.stack.fp) - BaselineFrame::Size());
-@@ -9200,7 +9345,6 @@ unwind_ret:
+@@ -9202,7 +9347,6 @@ unwind_ret:
    from_unwind = true;
    goto do_return;
  
@@ -2135,7 +2135,7 @@ index ec80deec911b..c0b5f9513263 100644
  debug:;
    {
      TRACE_PRINTF("hit debug point\n");
-@@ -9213,7 +9357,6 @@ debug:;
+@@ -9215,7 +9359,6 @@ debug:;
      TRACE_PRINTF("HandleDebugTrap done\n");
    }
    goto dispatch;
@@ -2143,7 +2143,7 @@ index ec80deec911b..c0b5f9513263 100644
  }
  
  /*
-@@ -9280,9 +9423,10 @@ bool PortableBaselineTrampoline(JSContext* cx, size_t argc, Value* argv,
+@@ -9282,9 +9425,10 @@ bool PortableBaselineTrampoline(JSContext* cx, size_t argc, Value* argv,
    jsbytecode* pc = script->code();
    ImmutableScriptData* isd = script->immutableScriptData();
    PBIResult ret;
@@ -2157,7 +2157,7 @@ index ec80deec911b..c0b5f9513263 100644
    switch (ret) {
      case PBIResult::Ok:
      case PBIResult::UnwindRet:
-@@ -9357,5 +9501,65 @@ bool PortablebaselineInterpreterStackCheck(JSContext* cx, RunState& state,
+@@ -9359,5 +9503,65 @@ bool PortablebaselineInterpreterStackCheck(JSContext* cx, RunState& state,
    return (top - base) >= needed;
  }
  
