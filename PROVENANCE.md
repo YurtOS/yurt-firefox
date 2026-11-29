@@ -265,9 +265,11 @@ with the base):
   inlined defines (YurtOS/nightmonkey#53). The one upstream jit-test of the inlined shape,
   `fields/inline-zero-fields.js`, sets the pref itself. 0017 adds
   `fields/yurt-field-initializers-not-inlined.js`, which runs with the pref at its default and fails if
-  the constructor no longer reads `.initializers` (checked on the 160 shell: it fails with
-  `--setpref=experimental.inline_simple_field_initializers=true` and passes without), so a rebase that
-  drops 0017 turns the gate red.
+  the constructor no longer reads `.initializers`, so a rebase that drops 0017 turns the gate red.
+  Checked on the 160 shell and in both NightMonkey lanes: it fails with
+  `--setpref=experimental.inline_simple_field_initializers=true` and passes without. That covers the
+  `= 0` class only; 160 does not inline the number-literal class, which qualifies on 161 by the
+  parser's conditions (unverified without a 161 engine).
 
 Layout that NightMonkey bakes into its compiler, compared between the patched 160 and 161 trees:
 `vm/Opcodes.h`, `shadow/Object.h`, `ObjectFlags.h` and `Cell.h` are identical, and
