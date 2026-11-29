@@ -232,7 +232,8 @@ reallocated by copying instead. Native builds are unaffected: there `UnmapPages`
 | Queue tree | `5efd2cc88669e40c2a3bedd9cf65e4a783674d9c` (`UPSTREAM` `tree`, via `scripts/export-patches.sh --write`) |
 | Tracking | issue #50 |
 
-The sixteen patches 0001-0016 were rebased with their intent unchanged, and 0017 is new on 161 (below).
+The sixteen patches 0001-0016 were rebased with their intent unchanged, and 0017 is new on 161 (below;
+0018 has its own section at the end).
 `git rebase` of the 160 queue onto
 161.0 stopped on two patches; every other patch applies as it was (their hashes and context lines changed
 with the base):
@@ -296,3 +297,28 @@ exclusions) ran the queue before 0017, so with 161's field-initializer inlining 
 both lanes and failed only `parser/script-source-extent.js` in shard 4 (fixed in 0017, above).
 `NIGHTMONKEY_PIN` is nightmonkey#48's merge, `1d89117`, and `baseline/jit-floor.txt` has the 161 floors;
 the gate at the final head is the evidence for this tree.
+
+## Patch 0018: embedded shell sources carry no build path (2026-11-29)
+
+161's `js/src/shell/embed_source.py` (new, for the shell's DebugSession) writes
+`/* Generated from <source>. */` with the absolute source path into the generated
+`shell/DebugSessionSource.h` and `shell/DebugSessionHostSource.h`. With
+`--enable-external-compiler-hooks` those land in `dist/include-private`
+(0009's `export_private_headers.py` mirrors js/src's generated headers), so the
+first `engine-v161.0-1` release dry run (run 46267038088) stopped in
+`package-engine.sh`: `package-contract: include-private/shell/DebugSession*Source.h:
+contains producer path /home/runner`. 0018 names the source relative to the
+source tree. No other header was flagged; the contract lists every violation before it exits. The two
+inputs are `js/src/debugger/DebugSession.sys.mjs` and `js/src/shell/DebugSessionHost.js`.
+
+The queue tree moves to `d1ff6f9ce376c7ad30c55b0cfbc47bbc6856823c` (`UPSTREAM`). 0018 changes only the
+comment line of those two generated headers, which are included only by `js/src/shell/DebugSession.cpp`.
+The last full gate (run 46264192878, all four shards, at `74b7ffe`) ran tree `5efd2cc8`, before 0018; that
+the result holds for `d1ff6f9c` is an inference from the comment-only change, not a gate result for it.
+This change's own PR runs the gate's `JIT_SUBSET` on `d1ff6f9c`. PR CI does not run the packaging
+step (only `release.yml` calls `engine.yml` with `package: true`; #53 proposes running it on every
+engine build), so the next release dry run is the check for 0018.
+
+An alternative owner was considered: leaving `shell/` out of 0009's `export_private_headers.py` objdir
+walk, since NightMonkey includes only the source headers `shell/jsoptparse.h` and `shell/jsshell.h`.
+0018 fixes the path where it is written instead, which holds for any consumer of the headers.
