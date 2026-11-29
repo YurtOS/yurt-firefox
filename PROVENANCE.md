@@ -229,7 +229,7 @@ reallocated by copying instead. Native builds are unaffected: there `UnmapPages`
 | What | Value |
 |---|---|
 | Base tag | `FIREFOX_161_0_RELEASE` = `9c70d5d48c866afc2e581d6b7ff6de98a1371d99` |
-| Queue tree | `44e34249851c4e17fe7c8ee90e8c3837e671da53` (`UPSTREAM` `tree`, via `scripts/export-patches.sh --write`) |
+| Queue tree | `5efd2cc88669e40c2a3bedd9cf65e4a783674d9c` (`UPSTREAM` `tree`, via `scripts/export-patches.sh --write`) |
 | Tracking | issue #50 |
 
 The sixteen patches 0001-0016 were rebased with their intent unchanged, and 0017 is new on 161 (below).
@@ -269,7 +269,10 @@ with the base):
   Checked on the 160 shell and in both NightMonkey lanes: it fails with
   `--setpref=experimental.inline_simple_field_initializers=true` and passes without. That covers the
   `= 0` class only; 160 does not inline the number-literal class, which qualifies on 161 by the
-  parser's conditions (unverified without a 161 engine).
+  parser's conditions (unverified without a 161 engine). 161 rewrote
+  `parser/script-source-extent.js`'s class-field expectations for its default (one script fewer per
+  inlined class); 0017 sets the pref in that test's `|jit-test|` line, as `fields/inline-zero-fields.js`
+  does, so it keeps upstream's assertions (gate run 46258194962 failed it in both lanes without that).
 
 Layout that NightMonkey bakes into its compiler, compared between the patched 160 and 161 trees:
 `vm/Opcodes.h`, `shadow/Object.h`, `ObjectFlags.h` and `Cell.h` are identical, and
@@ -289,4 +292,7 @@ builds a DEBUG engine. Those patches and the queue's `#ifdef DEBUG` code are reb
 Gate run 46247445753 at `8d9637c` (full gate, every jit-test, pin `ff371af`, which adds the three 161 AOT
 exclusions) ran the queue before 0017, so with 161's field-initializer inlining on: every shard green,
 0 failed in both lanes; verified results AOT 13615, interpreter 13809. It is not evidence for the
-17-patch tree, whose bytecode differs; the gate at the final head is.
+17-patch tree, whose bytecode differs. The 17-patch run 46258194962 (pin `ae6250a`) passed shards 1-3 in
+both lanes and failed only `parser/script-source-extent.js` in shard 4 (fixed in 0017, above).
+`NIGHTMONKEY_PIN` is nightmonkey#48's merge, `1d89117`, and `baseline/jit-floor.txt` has the 161 floors;
+the gate at the final head is the evidence for this tree.

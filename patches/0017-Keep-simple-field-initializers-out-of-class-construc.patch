@@ -34,6 +34,19 @@ index 000000000000..54008830d686
 +const n = new Numbers();
 +assertEq(JSON.stringify(n), '{"a":1,"b":-2.5}');
 +assertEq(n.c, 3);
+diff --git a/js/src/jit-test/tests/parser/script-source-extent.js b/js/src/jit-test/tests/parser/script-source-extent.js
+index 7d52715b1313..702d03d5ad3f 100644
+--- a/js/src/jit-test/tests/parser/script-source-extent.js
++++ b/js/src/jit-test/tests/parser/script-source-extent.js
+@@ -1,4 +1,7 @@
+-// |jit-test|
++// |jit-test| --setpref=experimental.inline_simple_field_initializers=true
++// (YurtOS patch 0017 keeps that pref off by default; the expectations below
++// are upstream 161's, for its default, which inlines simple field
++// initializers.)
+ 
+ // Test that the sourceStart/sourceEnd values of scripts match the current
+ // expectations. These values are internal details and slightly arbitrary so
 diff --git a/modules/libpref/init/StaticPrefList.yaml b/modules/libpref/init/StaticPrefList.yaml
 index 29d2aa2e0295..99a5000b773e 100644
 --- a/modules/libpref/init/StaticPrefList.yaml
