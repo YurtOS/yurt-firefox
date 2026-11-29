@@ -312,8 +312,10 @@ source tree. No other header was flagged; the contract lists every violation bef
 inputs are `js/src/debugger/DebugSession.sys.mjs` and `js/src/shell/DebugSessionHost.js`.
 
 The queue tree moves to `d1ff6f9ce376c7ad30c55b0cfbc47bbc6856823c` (`UPSTREAM`). 0018 changes only the
-comment line of those two generated headers, which are included only by `js/src/shell/DebugSession.cpp`,
-so the full-gate result of slice E (tree `5efd2cc8`) carries over to it. PR CI does not run the packaging
+comment line of those two generated headers, which are included only by `js/src/shell/DebugSession.cpp`.
+The last full gate (run 46264192878, all four shards, at `74b7ffe`) ran tree `5efd2cc8`, before 0018; that
+the result holds for `d1ff6f9c` is an inference from the comment-only change, not a gate result for it.
+This change's own PR runs the gate's `JIT_SUBSET` on `d1ff6f9c`. PR CI does not run the packaging
 step (only `release.yml` calls `engine.yml` with `package: true`; #53 proposes running it on every
 engine build), so the next release dry run is the check for 0018.
 
