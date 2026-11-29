@@ -1162,10 +1162,10 @@ index 7ca516d907d4..11e7515fc607 100644
  
 diff --git a/js/src/shell/lib/moz.build b/js/src/shell/lib/moz.build
 new file mode 100644
-index 000000000000..a04284e664f1
+index 000000000000..b29243c10d83
 --- /dev/null
 +++ b/js/src/shell/lib/moz.build
-@@ -0,0 +1,54 @@
+@@ -0,0 +1,55 @@
 +# -*- Mode: python; indent-tabs-mode: nil; tab-width: 40 -*-
 +# vim: set filetype=python:
 +# This Source Code Form is subject to the terms of the Mozilla Public
@@ -1189,6 +1189,7 @@ index 000000000000..a04284e664f1
 +include("../../js-cxxflags.mozbuild")
 +
 +UNIFIED_SOURCES += [
++    "../DebugSession.cpp",
 +    "../js.cpp",
 +    "../jsoptparse.cpp",
 +    "../jsshell.cpp",

@@ -229,7 +229,7 @@ reallocated by copying instead. Native builds are unaffected: there `UnmapPages`
 | What | Value |
 |---|---|
 | Base tag | `FIREFOX_161_0_RELEASE` = `9c70d5d48c866afc2e581d6b7ff6de98a1371d99` |
-| Queue tree | `fba305bf3572ce7e8c15520cdd7b4721f47df364` (`UPSTREAM` `tree`, via `scripts/export-patches.sh --write`) |
+| Queue tree | `4f43d1aa933666c2de619412304ca81e320266bd` (`UPSTREAM` `tree`, via `scripts/export-patches.sh --write`) |
 | Tracking | issue #50 |
 
 The sixteen patches 0001-0016 were rebased with their intent unchanged. `git rebase` of the 160 queue onto
@@ -243,6 +243,11 @@ with the base):
   `OptimizeStringCharOpsFuse` is three higher than on 160. `js/src/shell/js.cpp`: 161 adds
   `shell/DebugSession.h` to the include list next to the queue's `shell/CommonShellGlobals.h`. 161 also
   makes the `ObjectElements::offsetOf*` helpers `constexpr` itself, so 0009 no longer does.
+  `js/src/shell/lib/moz.build` (no conflict, a link break): 161 adds `shell/DebugSession.cpp` to the
+  shell's sources and `js.cpp` registers its two natives, so the queue's shell library `libjsshell.a`
+  lists it too. Without it the `js` program built and passed the engine job's smoke test, but
+  NightMonkey's link against `libjsshell.a` failed on `DebugSessionCreate` and `DebugSessionCommand`
+  (gate run 46240837063).
 - **0010** `js/src/vm/Shape.h`: 161 takes `ImmutableFlags` bit 21 for `REPLACEABLE_INITIAL_SHAPE_BIT`,
   the bit the queue used for `PERMUTED_SLOTS_BIT`. **`PERMUTED_SLOTS_BIT` is now `1 << 22`.**
 
