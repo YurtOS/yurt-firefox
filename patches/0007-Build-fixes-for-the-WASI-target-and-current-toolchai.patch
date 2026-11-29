@@ -34,7 +34,7 @@ index 7dee81ac6663..2b26e185067b 100644
  
      rustc_target = find_candidate(candidates)
 diff --git a/build/moz.configure/toolchain.configure b/build/moz.configure/toolchain.configure
-index 7e1270fa43cb..881933c2842e 100644
+index 4799b2cbba93..db6a59d0a257 100644
 --- a/build/moz.configure/toolchain.configure
 +++ b/build/moz.configure/toolchain.configure
 @@ -700,6 +700,14 @@ def check_compiler(

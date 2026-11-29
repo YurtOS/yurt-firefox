@@ -122,10 +122,10 @@ index 7f0ea12920ba..cc132d409e00 100644
 +
  #endif /* js_TypeDecls_h */
 diff --git a/js/public/Value.h b/js/public/Value.h
-index aab93c26a2f0..6ad30a943424 100644
+index 6d584d29cd45..99498af29a05 100644
 --- a/js/public/Value.h
 +++ b/js/public/Value.h
-@@ -384,6 +384,24 @@ enum JSWhyMagic {
+@@ -406,6 +406,24 @@ enum JSWhyMagic {
    /** for local use */
    JS_GENERIC_MAGIC,
  
@@ -151,7 +151,7 @@ index aab93c26a2f0..6ad30a943424 100644
     * When an error object is created without the error cause argument, we set
     * the error's cause slot to this magic value.
 diff --git a/js/public/friend/ErrorNumbers.msg b/js/public/friend/ErrorNumbers.msg
-index 76a0f79c8b26..e1a0f2f77caa 100644
+index 49c86bad0a5b..326eccc98844 100644
 --- a/js/public/friend/ErrorNumbers.msg
 +++ b/js/public/friend/ErrorNumbers.msg
 @@ -817,6 +817,66 @@ MSG_DEF(JSMSG_NOT_AN_ASYNC_GENERATOR,  0, JSEXN_TYPEERR, "Not an async generator
@@ -222,10 +222,10 @@ index 76a0f79c8b26..e1a0f2f77caa 100644
  MSG_DEF(JSMSG_WASM_ERROR_CONSUMING_RESPONSE,             0, JSEXN_TYPEERR,  "WebAssembly: There was an error consuming the Response")
  MSG_DEF(JSMSG_WASM_BAD_RESPONSE_VALUE,                   0, JSEXN_TYPEERR,  "WebAssembly: Expected Response or Promise resolving to Response")
 diff --git a/js/src/builtin/TestingFunctions.cpp b/js/src/builtin/TestingFunctions.cpp
-index 7514a825790e..a55195ce730b 100644
+index 6f275cb5b09d..fd31d1eff4b3 100644
 --- a/js/src/builtin/TestingFunctions.cpp
 +++ b/js/src/builtin/TestingFunctions.cpp
-@@ -5196,6 +5196,12 @@ static bool RejectPromise(JSContext* cx, unsigned argc, Value* vp) {
+@@ -5310,6 +5310,12 @@ static bool RejectPromise(JSContext* cx, unsigned argc, Value* vp) {
    return result;
  }
  
@@ -238,7 +238,7 @@ index 7514a825790e..a55195ce730b 100644
  static unsigned finalizeCount = 0;
  
  static void finalize_counter_finalize(JS::GCContext* gcx, JSObject* obj) {
-@@ -10766,6 +10772,10 @@ JS_FN_HELP("rejectPromise", RejectPromise, 2, 0,
+@@ -10782,6 +10788,10 @@ JS_FN_HELP("rejectPromise", RejectPromise, 2, 0,
  "rejectPromise(promise, reason)",
  "  Reject a Promise by calling the JSAPI function JS::RejectPromise."),
  
@@ -250,7 +250,7 @@ index 7514a825790e..a55195ce730b 100644
  "makeFinalizeObserver()",
  "  Get a special object whose finalization increases the counter returned\n"
 diff --git a/js/src/frontend/FrontendContext.cpp b/js/src/frontend/FrontendContext.cpp
-index 80dcf1142f25..4782427cc446 100644
+index 44ec4fcb4350..37df35b8941f 100644
 --- a/js/src/frontend/FrontendContext.cpp
 +++ b/js/src/frontend/FrontendContext.cpp
 @@ -61,7 +61,7 @@ void FrontendContext::setStackQuota(JS::NativeStackSize stackSize) {
@@ -262,7 +262,7 @@ index 80dcf1142f25..4782427cc446 100644
    setNativeStackLimitThread();
  #endif
  }
-@@ -272,7 +272,9 @@ static size_t GetTid() {
+@@ -274,7 +274,9 @@ static size_t GetTid() {
  }
  
  void FrontendContext::setNativeStackLimitThread() {
@@ -1568,10 +1568,10 @@ index d03a55327d18..acf04c648f8a 100644
  # no-op symbols implemented in jsglean.cpp
  SOURCES += [
 diff --git a/js/src/shell/js.cpp b/js/src/shell/js.cpp
-index 2fc532c2080d..ed0ede3c93e6 100644
+index b4e31875008d..c2b4d222a591 100644
 --- a/js/src/shell/js.cpp
 +++ b/js/src/shell/js.cpp
-@@ -886,6 +886,12 @@ bool shell::enableTestWasmAwaitTier2 = false;
+@@ -884,6 +884,12 @@ bool shell::enableTestWasmAwaitTier2 = false;
  bool shell::enableSourcePragmas = true;
  bool shell::enableAsyncStacks = false;
  bool shell::enableAsyncStackCaptureDebuggeeOnly = false;
@@ -1584,7 +1584,7 @@ index 2fc532c2080d..ed0ede3c93e6 100644
  bool shell::enableToSource = false;
  #ifdef JS_GC_ZEAL
  uint32_t shell::gZealBits = 0;
-@@ -4485,6 +4491,7 @@ static void SetStandardRealmOptions(JSContext* cx, JS::RealmOptions& options) {
+@@ -4493,6 +4499,7 @@ void js::shell::SetStandardRealmOptions(JSContext* cx,
    options.creationOptions()
        .setSharedMemoryAndAtomicsEnabled(enableSharedMemory)
        .setCoopAndCoepEnabled(false)
@@ -1592,7 +1592,7 @@ index 2fc532c2080d..ed0ede3c93e6 100644
        .setToSourceEnabled(enableToSource);
  }
  
-@@ -13221,6 +13228,20 @@ bool InitOptionParser(OptionParser& op) {
+@@ -13250,6 +13257,20 @@ bool InitOptionParser(OptionParser& op) {
        !op.addBoolOption('\0', "less-debug-code",
                          "Emit less machine code for "
                          "checking assertions under DEBUG.") ||
@@ -1613,7 +1613,7 @@ index 2fc532c2080d..ed0ede3c93e6 100644
        !op.addBoolOption('\0', "disable-tosource", "Disable toSource/uneval") ||
        !op.addBoolOption('\0', "disable-property-error-message-fix",
                          "Disable fix for the error message when accessing "
-@@ -14105,6 +14126,11 @@ bool SetContextWasmOptions(JSContext* cx, const OptionParser& op) {
+@@ -14134,6 +14155,11 @@ bool SetContextWasmOptions(JSContext* cx, const OptionParser& op) {
    }
  
    enableTestWasmAwaitTier2 = op.getBoolOption("test-wasm-await-tier2");
@@ -1626,10 +1626,10 @@ index 2fc532c2080d..ed0ede3c93e6 100644
    JS::ContextOptionsRef(cx)
        .setWasm(enableWasm)
 diff --git a/js/src/shell/jsshell.h b/js/src/shell/jsshell.h
-index 9ce1b499a2e6..6caa4d93dcbb 100644
+index ee7a29fe8aaa..7c11b7aae64d 100644
 --- a/js/src/shell/jsshell.h
 +++ b/js/src/shell/jsshell.h
-@@ -115,6 +115,11 @@ extern bool enableTestWasmAwaitTier2;
+@@ -118,6 +118,11 @@ extern bool enableTestWasmAwaitTier2;
  extern bool enableSourcePragmas;
  extern bool enableAsyncStacks;
  extern bool enableAsyncStackCaptureDebuggeeOnly;
@@ -2267,10 +2267,10 @@ index bc9d1f0507f8..0f6f2c26f43c 100644
     * Remove and return the first element of the list.
     *
 diff --git a/js/src/vm/NativeObject.h b/js/src/vm/NativeObject.h
-index 259fcc55c77f..8921156cd5a5 100644
+index 2c0a70be1341..b13004c935be 100644
 --- a/js/src/vm/NativeObject.h
 +++ b/js/src/vm/NativeObject.h
-@@ -1765,6 +1765,8 @@ class NativeObject : public JSObject {
+@@ -1768,6 +1768,8 @@ class NativeObject : public JSObject {
    inline void ensureDenseInitializedLength(uint32_t index, uint32_t extra);
  
    void setDenseElement(uint32_t index, const Value& val) {
@@ -2280,10 +2280,10 @@ index 259fcc55c77f..8921156cd5a5 100644
      setDenseElementUnchecked(index, val);
    }
 diff --git a/js/src/vm/Runtime.h b/js/src/vm/Runtime.h
-index e501e49181cd..2a5bf1741d30 100644
+index 1f5d691fdc74..f020cdf89aa6 100644
 --- a/js/src/vm/Runtime.h
 +++ b/js/src/vm/Runtime.h
-@@ -37,6 +37,7 @@
+@@ -35,6 +35,7 @@
  #include "js/ScriptPrivate.h"
  #include "js/shadow/Zone.h"
  #include "js/Stack.h"
@@ -2291,7 +2291,7 @@ index e501e49181cd..2a5bf1741d30 100644
  #include "js/StreamConsumer.h"
  #include "js/Symbol.h"
  #include "js/UniquePtr.h"
-@@ -570,6 +571,30 @@ struct JSRuntime {
+@@ -568,6 +569,30 @@ struct JSRuntime {
    const JSClass* maybeWindowProxyClass() const { return windowProxyClass_; }
    void setWindowProxyClass(const JSClass* clasp) { windowProxyClass_ = clasp; }
  
@@ -2323,7 +2323,7 @@ index e501e49181cd..2a5bf1741d30 100644
    struct GlobalObjectWatchersLinkAccess {
      static const mozilla::DoublyLinkedListElement<T>& Get(const T* aThis) {
 diff --git a/js/xpconnect/src/XPCJSRuntime.cpp b/js/xpconnect/src/XPCJSRuntime.cpp
-index 87932af3483a..abeab17952ac 100644
+index f5586032531c..e518af01edbe 100644
 --- a/js/xpconnect/src/XPCJSRuntime.cpp
 +++ b/js/xpconnect/src/XPCJSRuntime.cpp
 @@ -75,6 +75,7 @@
@@ -2335,10 +2335,10 @@ index 87932af3483a..abeab17952ac 100644
  #include "js/UbiNode.h"
  #include "js/UbiNodeUtils.h"
 diff --git a/modules/libpref/init/StaticPrefList.yaml b/modules/libpref/init/StaticPrefList.yaml
-index 17f9237d1f05..aa62b697925a 100644
+index 233832b2af3a..29d2aa2e0295 100644
 --- a/modules/libpref/init/StaticPrefList.yaml
 +++ b/modules/libpref/init/StaticPrefList.yaml
-@@ -10204,6 +10204,22 @@
+@@ -10273,6 +10273,22 @@
    mirror: always  # LoadStartupJSPrefs
    do_not_use_directly: true
  

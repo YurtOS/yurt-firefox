@@ -38,7 +38,7 @@ index 3d25f5278c50..7343c8cc882b 100644
  
  set_define("JS_PUNBOX64", depends(target)(lambda t: t.bitness == 64 or None))
 diff --git a/js/src/shell/js.cpp b/js/src/shell/js.cpp
-index ed0ede3c93e6..748036ae633d 100644
+index c2b4d222a591..a4ad626456a8 100644
 --- a/js/src/shell/js.cpp
 +++ b/js/src/shell/js.cpp
 @@ -41,6 +41,7 @@
@@ -49,7 +49,7 @@ index ed0ede3c93e6..748036ae633d 100644
  #ifndef __wasi__
  #  include <signal.h>
  #endif
-@@ -12615,7 +12616,8 @@ ShellContext::~ShellContext() {
+@@ -12644,7 +12645,8 @@ ShellContext::~ShellContext() {
    MOZ_ASSERT(offThreadJobs.empty());
  }
  
@@ -59,7 +59,7 @@ index ed0ede3c93e6..748036ae633d 100644
  #ifdef JS_STRUCTURED_SPEW
    cx->spewer().enableSpewing();
  #endif
-@@ -12667,6 +12669,7 @@ static int Shell(JSContext* cx, OptionParser* op) {
+@@ -12696,6 +12698,7 @@ static int Shell(JSContext* cx, OptionParser* op) {
      if (!glob) {
        return 1;
      }
@@ -67,7 +67,7 @@ index ed0ede3c93e6..748036ae633d 100644
  
      JSAutoRealm ar(cx, glob);
  
-@@ -12922,7 +12925,13 @@ static bool SetGCParameterFromArg(JSContext* cx, char* arg) {
+@@ -12951,7 +12954,13 @@ static bool SetGCParameterFromArg(JSContext* cx, char* arg) {
    return true;
  }
  
@@ -82,7 +82,7 @@ index ed0ede3c93e6..748036ae633d 100644
    PreInit();
  
    sArgc = argc;
-@@ -12932,13 +12941,8 @@ int main(int argc, char** argv) {
+@@ -12961,13 +12970,8 @@ int main(int argc, char** argv) {
  
    setlocale(LC_ALL, "");
  
@@ -96,7 +96,7 @@ index ed0ede3c93e6..748036ae633d 100644
    SetOutputFile("JS_STDOUT", &rcStdout, &gOutFile);
    SetOutputFile("JS_STDERR", &rcStderr, &gErrFile);
  
-@@ -12950,27 +12954,27 @@ int main(int argc, char** argv) {
+@@ -12979,27 +12983,27 @@ int main(int argc, char** argv) {
  
    OptionParser op("Usage: {progname} [options] [[script] scriptArgs*]");
    if (!InitOptionParser(op)) {
@@ -130,7 +130,7 @@ index ed0ede3c93e6..748036ae633d 100644
    }
  
    if (!JS::SetLoggingInterface(shellLoggingInterface)) {
-@@ -12984,7 +12988,7 @@ int main(int argc, char** argv) {
+@@ -13013,7 +13017,7 @@ int main(int argc, char** argv) {
    // Start the engine.
    if (const char* message = JS_InitWithFailureDiagnostic()) {
      fprintf(gErrFile->fp, "JS_Init failed: %s\n", message);
@@ -139,7 +139,7 @@ index ed0ede3c93e6..748036ae633d 100644
    }
  
    // `selfHostedXDRBuffer` contains XDR buffer of the self-hosted JS.
-@@ -12996,11 +13000,11 @@ int main(int argc, char** argv) {
+@@ -13025,11 +13029,11 @@ int main(int argc, char** argv) {
    auto shutdownEngine = MakeScopeExit([] { JS_ShutDown(); });
  
    if (!SetGlobalOptionsPostJSInit(op)) {
@@ -153,7 +153,7 @@ index ed0ede3c93e6..748036ae633d 100644
    }
  
    JS::SetProcessBuildIdOp(ShellBuildId);
-@@ -13008,7 +13012,7 @@ int main(int argc, char** argv) {
+@@ -13037,7 +13041,7 @@ int main(int argc, char** argv) {
    /* Use the same parameters as the browser in xpcjsruntime.cpp. */
    JSContext* const cx = JS_NewContext(JS::DefaultHeapMaxBytes);
    if (!cx) {
@@ -162,7 +162,7 @@ index ed0ede3c93e6..748036ae633d 100644
    }
  
    // Register telemetry callbacks.
-@@ -13020,15 +13024,15 @@ int main(int argc, char** argv) {
+@@ -13049,15 +13053,15 @@ int main(int argc, char** argv) {
    UniquePtr<ShellContext> sc =
        MakeUnique<ShellContext>(cx, ShellContext::MainThread);
    if (!sc || !sc->registerWithCx(cx)) {
@@ -181,7 +181,7 @@ index ed0ede3c93e6..748036ae633d 100644
    }
  
    JS_SetTrustedPrincipals(cx, &ShellPrincipals::fullyTrusted);
-@@ -13043,7 +13047,7 @@ int main(int argc, char** argv) {
+@@ -13072,7 +13076,7 @@ int main(int argc, char** argv) {
    bufferStreamState = js_new<ExclusiveWaitableData<BufferStreamState>>(
        mutexid::BufferStreamState);
    if (!bufferStreamState) {
@@ -190,7 +190,7 @@ index ed0ede3c93e6..748036ae633d 100644
    }
    auto shutdownBufferStreams = MakeScopeExit([] {
      ShutdownBufferStreams();
-@@ -13085,7 +13089,7 @@ int main(int argc, char** argv) {
+@@ -13114,7 +13118,7 @@ int main(int argc, char** argv) {
    }
  
    if (!JS::InitSelfHostedCode(cx, xdrSpan, xdrWriter)) {
@@ -199,7 +199,7 @@ index ed0ede3c93e6..748036ae633d 100644
    }
  
    EnvironmentPreparer environmentPreparer(cx);
-@@ -13099,13 +13103,14 @@ int main(int argc, char** argv) {
+@@ -13128,13 +13132,14 @@ int main(int argc, char** argv) {
      if (!WasmCompileAndSerialize(cx)) {
        // Errors have been printed directly to stderr.
        MOZ_ASSERT(!cx->isExceptionPending());
@@ -217,7 +217,7 @@ index ed0ede3c93e6..748036ae633d 100644
  
  #ifdef DEBUG
    if (OOM_printAllocationCount) {
-@@ -13113,9 +13118,29 @@ int main(int argc, char** argv) {
+@@ -13142,9 +13147,29 @@ int main(int argc, char** argv) {
    }
  #endif
  
@@ -248,7 +248,7 @@ index ed0ede3c93e6..748036ae633d 100644
  bool InitOptionParser(OptionParser& op) {
    op.setDescription(
        "The SpiderMonkey shell provides a command line interface to the "
-@@ -13987,6 +14012,12 @@ bool SetGlobalOptionsPostJSInit(const OptionParser& op) {
+@@ -14016,6 +14041,12 @@ bool SetGlobalOptionsPostJSInit(const OptionParser& op) {
          JS::DelazificationOption::ParseEverythingEagerly;
    }
  
@@ -262,7 +262,7 @@ index ed0ede3c93e6..748036ae633d 100644
      if (fuzzingSafe) {
        fprintf(stderr,
 diff --git a/js/src/shell/jsshell.h b/js/src/shell/jsshell.h
-index 6caa4d93dcbb..0480cddb5147 100644
+index 7c11b7aae64d..7ca516d907d4 100644
 --- a/js/src/shell/jsshell.h
 +++ b/js/src/shell/jsshell.h
 @@ -17,6 +17,7 @@
@@ -273,8 +273,8 @@ index 6caa4d93dcbb..0480cddb5147 100644
  #include "vm/GeckoProfiler.h"
  #include "vm/Monitor.h"
  
-@@ -261,11 +262,25 @@ struct ShellContext {
-   JS::PersistentRooted<ObjectVector> taskCallbacks;
+@@ -268,6 +269,17 @@ struct ShellContext {
+   JS::PersistentRootedObject debugSessionHost;
  };
  
 +// A JSContext, the associated global object, the ShellContext, and
@@ -290,6 +290,8 @@ index 6caa4d93dcbb..0480cddb5147 100644
 +
  extern ShellContext* GetShellContext(JSContext* cx);
  
+ struct ShellCompartmentPrivate {
+@@ -289,6 +301,9 @@ extern void SetStandardRealmOptions(JSContext* cx, JS::RealmOptions& options);
  [[nodiscard]] extern bool PrintStackTrace(JSContext* cx,
                                            JS::Handle<JSObject*> stackObj);
  
@@ -300,10 +302,10 @@ index 6caa4d93dcbb..0480cddb5147 100644
  } /* namespace js */
  
 diff --git a/js/src/shell/moz.build b/js/src/shell/moz.build
-index 14f1ad3d6491..745d46615796 100644
+index 16a643d043e1..c5ab73256fcd 100644
 --- a/js/src/shell/moz.build
 +++ b/js/src/shell/moz.build
-@@ -21,6 +21,7 @@ UNIFIED_SOURCES += [
+@@ -22,6 +22,7 @@ UNIFIED_SOURCES += [
      "OSObject.cpp",
      "ShellModuleObjectWrapper.cpp",
      "WasmTesting.cpp",
@@ -311,7 +313,7 @@ index 14f1ad3d6491..745d46615796 100644
  ]
  
  if CONFIG["FUZZING_INTERFACES"]:
-@@ -38,6 +39,7 @@ DEFINES["EXPORT_JS_API"] = True
+@@ -52,6 +53,7 @@ GeneratedFile(
  LOCAL_INCLUDES += [
      "!..",
      "..",

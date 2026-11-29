@@ -223,3 +223,31 @@ with `UnmapPages(endPtr, shrinkBytes)`. On WASI `MapAlignedPages` is `posix_mema
 (a 2 MB dense array shrunk to 1 MB) trapped in both gate lanes. Upstream already returns false there on
 Windows, which cannot unmap part of a region either; 0016 extends that guard to `__wasi__`, so the buffer is
 reallocated by copying instead. Native builds are unaffected: there `UnmapPages` is a real partial `munmap`. Verified by gate run 43433973014.
+
+## Rebase onto Firefox 161.0 (slice E, 2026-11-29)
+
+| What | Value |
+|---|---|
+| Base tag | `FIREFOX_161_0_RELEASE` = `9c70d5d48c866afc2e581d6b7ff6de98a1371d99` |
+| Queue tree | `fba305bf3572ce7e8c15520cdd7b4721f47df364` (`UPSTREAM` `tree`, via `scripts/export-patches.sh --write`) |
+| Tracking | issue #50 |
+
+The sixteen patches 0001-0016 were rebased with their intent unchanged. `git rebase` of the 160 queue onto
+161.0 stopped on two patches; every other patch applies as it was (their hashes and context lines changed
+with the base):
+
+- **0009** `js/src/vm/RealmFuses.h`, `RealmFuses.cpp`: 161 adds three realm fuses
+  (`ObjectProtoHasNoIndexedPropsFuse`, `ArrayProtoHasNoIndexedPropsFuse`, `StringProtoHasNoIndexedPropsFuse`)
+  where the queue adds `OptimizeStringCharOpsFuse`. Both are kept, and
+  `FOR_EACH_EXTERNAL_HOOKS_REALM_FUSE` stays last in `FOR_EACH_REALM_FUSE`, so the index of
+  `OptimizeStringCharOpsFuse` is three higher than on 160. `js/src/shell/js.cpp`: 161 adds
+  `shell/DebugSession.h` to the include list next to the queue's `shell/CommonShellGlobals.h`. 161 also
+  makes the `ObjectElements::offsetOf*` helpers `constexpr` itself, so 0009 no longer does.
+- **0010** `js/src/vm/Shape.h`: 161 takes `ImmutableFlags` bit 21 for `REPLACEABLE_INITIAL_SHAPE_BIT`,
+  the bit the queue used for `PERMUTED_SLOTS_BIT`. **`PERMUTED_SLOTS_BIT` is now `1 << 22`.**
+
+Layout that NightMonkey depends on, compared between the patched 160 and 161 trees: `vm/Opcodes.h`,
+`shadow/Object.h`, `ObjectFlags.h` and `Cell.h` are identical, and `js/public/Value.h` keeps 160's tag
+encoding (161 adds `ValueNullOrUndefinedBits` on top of it). `PERMUTED_SLOTS_BIT` and the realm fuse
+indices after `OptimizeWeakSetPrototypeAddFuse` moved, so NightMonkey needs `ff161` engine-version support
+before `NIGHTMONKEY_PIN` can move (layout-change rule).

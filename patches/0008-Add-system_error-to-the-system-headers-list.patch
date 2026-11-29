@@ -11,7 +11,7 @@ Source commits in YurtOS/firefox (yurt dff5cf534448):
     (only config/system-headers.mozbuild)
 
 diff --git a/config/system-headers.mozbuild b/config/system-headers.mozbuild
-index b8c14159a7c5..59277ac3ba6e 100644
+index e0f68e759128..5ba35cbfcc34 100644
 --- a/config/system-headers.mozbuild
 +++ b/config/system-headers.mozbuild
 @@ -829,6 +829,7 @@ system_headers = [

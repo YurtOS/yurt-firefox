@@ -1,4 +1,4 @@
 url=https://github.com/mozilla-firefox/firefox
-tag=FIREFOX_160_0_RELEASE
-commit=2887d9de1f69c0e9776413da80e7ba0d1225dd9b
-tree=ab47fdf174a6ff3c26945d6c047731c3680bf7ac
+tag=FIREFOX_161_0_RELEASE
+commit=9c70d5d48c866afc2e581d6b7ff6de98a1371d99
+tree=fba305bf3572ce7e8c15520cdd7b4721f47df364

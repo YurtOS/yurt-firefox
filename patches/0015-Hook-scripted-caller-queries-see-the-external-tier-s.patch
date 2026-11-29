@@ -87,10 +87,10 @@ index 04fb2a5e66e4..b7a259b95fa2 100644
      return false;
    }
 diff --git a/js/src/vm/JSScript.cpp b/js/src/vm/JSScript.cpp
-index 5e57dda2b61f..7cf13b48a0dc 100644
+index 67111d0038ff..007461cd23ec 100644
 --- a/js/src/vm/JSScript.cpp
 +++ b/js/src/vm/JSScript.cpp
-@@ -3130,11 +3130,67 @@ void js::DescribeScriptedCallerForDirectEval(JSContext* cx, HandleScript script,
+@@ -3136,11 +3136,67 @@ void js::DescribeScriptedCallerForDirectEval(JSContext* cx, HandleScript script,
    *mutedErrors = script->mutedErrors();
  }
  
@@ -159,10 +159,10 @@ index 5e57dda2b61f..7cf13b48a0dc 100644
      maybeScript.set(nullptr);
      *file = nullptr;
 diff --git a/js/src/vm/JSScript.h b/js/src/vm/JSScript.h
-index ba5a4e2e1d19..8effbd7285c6 100644
+index 024aeb67488b..dd425e446e89 100644
 --- a/js/src/vm/JSScript.h
 +++ b/js/src/vm/JSScript.h
-@@ -48,6 +48,7 @@ class SourceText;
+@@ -49,6 +49,7 @@ class SourceText;
  
  namespace js {
  
@@ -170,7 +170,7 @@ index ba5a4e2e1d19..8effbd7285c6 100644
  class Compressor;
  class FrontendContext;
  class ScriptSource;
-@@ -2615,6 +2616,20 @@ class SourceLocationIterator {
+@@ -2617,6 +2618,20 @@ class SourceLocationIterator {
    JS::LimitedColumnNumberOneOrigin column() const { return column_; }
  };
  
