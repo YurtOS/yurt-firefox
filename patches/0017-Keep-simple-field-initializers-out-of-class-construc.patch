@@ -12,6 +12,28 @@ external compiler tier that types a constructor's fields from its stores
 deoptimizing exit on every construction. Keep the pref's 160 default (off)
 until it does; the bytecode is then 160's.
 
+diff --git a/js/src/jit-test/tests/fields/yurt-field-initializers-not-inlined.js b/js/src/jit-test/tests/fields/yurt-field-initializers-not-inlined.js
+new file mode 100644
+index 000000000000..54008830d686
+--- /dev/null
++++ b/js/src/jit-test/tests/fields/yurt-field-initializers-not-inlined.js
+@@ -0,0 +1,16 @@
++// YurtOS patch 0017: simple field initializers stay out of the class
++// constructor by default (javascript.options.experimental.
++// inline_simple_field_initializers off, as in Firefox 160). NightMonkey types
++// a constructor's fields from its stores and does not recognise inlined
++// field defines (YurtOS/nightmonkey#53). Without the patch, 161 inlines these
++// fields and the constructor no longer reads `.initializers`.
++
++class Zeros { x = 0; y = 0; }
++assertEq(disassemble(Zeros).includes(".initializers"), true);
++assertEq(JSON.stringify(new Zeros()), '{"x":0,"y":0}');
++
++class Numbers { a = 1; b = -2.5; #c = 3; get c() { return this.#c; } }
++assertEq(disassemble(Numbers).includes(".initializers"), true);
++const n = new Numbers();
++assertEq(JSON.stringify(n), '{"a":1,"b":-2.5}');
++assertEq(n.c, 3);
 diff --git a/modules/libpref/init/StaticPrefList.yaml b/modules/libpref/init/StaticPrefList.yaml
 index 29d2aa2e0295..99a5000b773e 100644
 --- a/modules/libpref/init/StaticPrefList.yaml
