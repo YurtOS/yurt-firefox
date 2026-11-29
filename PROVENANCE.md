@@ -229,10 +229,11 @@ reallocated by copying instead. Native builds are unaffected: there `UnmapPages`
 | What | Value |
 |---|---|
 | Base tag | `FIREFOX_161_0_RELEASE` = `9c70d5d48c866afc2e581d6b7ff6de98a1371d99` |
-| Queue tree | `26da33eae2da0f984500fd7fc38fc83043f2c9db` (`UPSTREAM` `tree`, via `scripts/export-patches.sh --write`) |
+| Queue tree | `82cbb8be7de8a5a3d8589c609e5ca11ec2c01197` (`UPSTREAM` `tree`, via `scripts/export-patches.sh --write`) |
 | Tracking | issue #50 |
 
-The sixteen patches 0001-0016 were rebased with their intent unchanged. `git rebase` of the 160 queue onto
+The sixteen patches 0001-0016 were rebased with their intent unchanged, and 0017 is new on 161 (below).
+`git rebase` of the 160 queue onto
 161.0 stopped on two patches; every other patch applies as it was (their hashes and context lines changed
 with the base):
 
@@ -250,20 +251,28 @@ with the base):
   (gate run 46240837063).
 - **0010** `js/src/vm/Shape.h`: 161 takes `ImmutableFlags` bit 21 for `REPLACEABLE_INITIAL_SHAPE_BIT`,
   the bit the queue used for `PERMUTED_SLOTS_BIT`. **`PERMUTED_SLOTS_BIT` is now `1 << 22`.**
-- **0009** `js/src/vm/Opcodes.h`: **`JSOP_SEMANTICS_VERSION` is 3.** 161's opcode table is 159's, but its
-  emitter inlines simple field initializers into the class constructor by default (the pref
-  `javascript.options.experimental.inline_simple_field_initializers` is now on, and covers any number
-  literal, not only `= 0`), and the version's contract counts a change in what the emitter produces.
-  NightMonkey's `ff161` table records 3; its runtime keys only on `>= 2`, and no lowering depends on
-  the field-initializer function being called (Codex review of #51).
+- **0017** (new) `modules/libpref/init/StaticPrefList.yaml`: keeps
+  `javascript.options.experimental.inline_simple_field_initializers` off, its 160 default. 161 turns it
+  on (and widens it from `= 0` to number literals): when every instance field of a base class qualifies,
+  the constructor defines the fields itself (`InitProp`, `InitHiddenElem`) instead of calling the
+  field-initializer function. NightMonkey's constructor-layout lowering types fields from the
+  constructor's `SetProp` stores only, so on that shape it takes a deoptimizing exit on every
+  construction and in the class's `this`-typed methods. Results stay correct; measured on the 160 engine
+  with the pref on, a probe ran about 1.4x slower in the AOT lane (MIR exits 607 to 60,609; Claude
+  review of #51). With 0017 the emitter's output is 160's, so `JSOP_SEMANTICS_VERSION` stays 2 and
+  NightMonkey's `ff161` table records 2. Drop 0017, and bump the version, once NightMonkey handles the
+  inlined defines (YurtOS/nightmonkey#53). The one jit-test of the inlined shape,
+  `fields/inline-zero-fields.js`, sets the pref itself.
 
 Layout that NightMonkey bakes into its compiler, compared between the patched 160 and 161 trees:
-`vm/Opcodes.h`, `shadow/Object.h`, `ObjectFlags.h` and `Cell.h` are identical, and `js/public/Value.h` keeps
-160's tag encoding (161 adds `ValueNullOrUndefinedBits` on top of it). `PERMUTED_SLOTS_BIT` moved, so
-NightMonkey needs `ff161` engine-version support before `NIGHTMONKEY_PIN` can move (layout-change rule).
-Other 161 layout changes (the realm fuse indices after `OptimizeWeakSetPrototypeAddFuse`, new `JSContext`
-and `JS::Realm` members, `JS::MicroTask`) reach NightMonkey only through its C++ runtime, which names fuses
-and fields rather than indices or offsets, so a rebuild picks them up.
+`vm/Opcodes.h` (with 0017), `shadow/Object.h`, `ObjectFlags.h` and `Cell.h` are identical, and
+`js/public/Value.h` keeps 160's tag encoding (161 adds `ValueNullOrUndefinedBits` on top of it).
+`PERMUTED_SLOTS_BIT` moved, so NightMonkey needs `ff161` engine-version support before `NIGHTMONKEY_PIN`
+can move (layout-change rule). The compiler also bakes `JSContext` and `JS::Realm` offsets
+(`JSCONTEXT_ZONE_OFFSET`, `JSCONTEXT_REALM_OFFSET`, `REALM_GLOBAL_OFFSET`); 161 changes members of both
+classes, and NightMonkey's runtime `static_assert`s those offsets, which hold against 161's headers. Other 161 changes (the realm fuse indices after `OptimizeWeakSetPrototypeAddFuse`,
+`JS::MicroTask`) reach NightMonkey only through its C++ runtime, which names them, so a rebuild picks
+them up.
 
 Not compiled on 161, as on 160: `mozconfig` enables neither the Streams builtin (0001, 0002;
 `--enable-js-streams`) nor the portable baseline interpreter and its weval annotations (0006), and no lane

@@ -1,0 +1,32 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: sunnymar <sunnym@gmail.com>
+Date: Sun, 29 Nov 2026 10:58:35 +0000
+Subject: [PATCH] Keep simple field initializers out of class constructors by
+ default
+
+Firefox 161 turns javascript.options.experimental.inline_simple_field_initializers
+on (and widens it from `= 0` to number literals): the constructor defines
+those fields itself instead of calling the field-initializer function. An
+external compiler tier that types a constructor's fields from its stores
+(NightMonkey) does not recognise the inlined defines, and takes a
+deoptimizing exit on every construction. Keep the pref's 160 default (off)
+until it does; the bytecode is then 160's.
+
+diff --git a/modules/libpref/init/StaticPrefList.yaml b/modules/libpref/init/StaticPrefList.yaml
+index 29d2aa2e0295..99a5000b773e 100644
+--- a/modules/libpref/init/StaticPrefList.yaml
++++ b/modules/libpref/init/StaticPrefList.yaml
+@@ -10094,9 +10094,12 @@
+   set_spidermonkey_pref: startup
+ 
+   # Improve field initializer bytecode.
++  # Off for YurtOS, as in 160: an external compiler tier (NightMonkey) types
++  # a constructor's fields from its stores, not from inlined field defines,
++  # and the inlined shape costs it a deoptimizing exit per construction.
+ - name: javascript.options.experimental.inline_simple_field_initializers
+   type: bool
+-  value: true
++  value: false
+   mirror: always
+   set_spidermonkey_pref: startup
+ 
