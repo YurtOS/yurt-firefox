@@ -229,7 +229,7 @@ reallocated by copying instead. Native builds are unaffected: there `UnmapPages`
 | What | Value |
 |---|---|
 | Base tag | `FIREFOX_161_0_RELEASE` = `9c70d5d48c866afc2e581d6b7ff6de98a1371d99` |
-| Queue tree | `4f43d1aa933666c2de619412304ca81e320266bd` (`UPSTREAM` `tree`, via `scripts/export-patches.sh --write`) |
+| Queue tree | `26da33eae2da0f984500fd7fc38fc83043f2c9db` (`UPSTREAM` `tree`, via `scripts/export-patches.sh --write`) |
 | Tracking | issue #50 |
 
 The sixteen patches 0001-0016 were rebased with their intent unchanged. `git rebase` of the 160 queue onto
@@ -250,9 +250,25 @@ with the base):
   (gate run 46240837063).
 - **0010** `js/src/vm/Shape.h`: 161 takes `ImmutableFlags` bit 21 for `REPLACEABLE_INITIAL_SHAPE_BIT`,
   the bit the queue used for `PERMUTED_SLOTS_BIT`. **`PERMUTED_SLOTS_BIT` is now `1 << 22`.**
+- **0009** `js/src/vm/Opcodes.h`: **`JSOP_SEMANTICS_VERSION` is 3.** 161's opcode table is 159's, but its
+  emitter inlines simple field initializers into the class constructor by default (the pref
+  `javascript.options.experimental.inline_simple_field_initializers` is now on, and covers any number
+  literal, not only `= 0`), and the version's contract counts a change in what the emitter produces.
+  NightMonkey's `ff161` table records 3; its runtime keys only on `>= 2`, and no lowering depends on
+  the field-initializer function being called (Codex review of #51).
 
-Layout that NightMonkey depends on, compared between the patched 160 and 161 trees: `vm/Opcodes.h`,
-`shadow/Object.h`, `ObjectFlags.h` and `Cell.h` are identical, and `js/public/Value.h` keeps 160's tag
-encoding (161 adds `ValueNullOrUndefinedBits` on top of it). `PERMUTED_SLOTS_BIT` and the realm fuse
-indices after `OptimizeWeakSetPrototypeAddFuse` moved, so NightMonkey needs `ff161` engine-version support
-before `NIGHTMONKEY_PIN` can move (layout-change rule).
+Layout that NightMonkey bakes into its compiler, compared between the patched 160 and 161 trees:
+`vm/Opcodes.h`, `shadow/Object.h`, `ObjectFlags.h` and `Cell.h` are identical, and `js/public/Value.h` keeps
+160's tag encoding (161 adds `ValueNullOrUndefinedBits` on top of it). `PERMUTED_SLOTS_BIT` moved, so
+NightMonkey needs `ff161` engine-version support before `NIGHTMONKEY_PIN` can move (layout-change rule).
+Other 161 layout changes (the realm fuse indices after `OptimizeWeakSetPrototypeAddFuse`, new `JSContext`
+and `JS::Realm` members, `JS::MicroTask`) reach NightMonkey only through its C++ runtime, which names fuses
+and fields rather than indices or offsets, so a rebuild picks them up.
+
+Not compiled on 161, as on 160: `mozconfig` enables neither the Streams builtin (0001, 0002;
+`--enable-js-streams`) nor the portable baseline interpreter and its weval annotations (0006), and no lane
+builds a DEBUG engine. Those patches and the queue's `#ifdef DEBUG` code are rebased by inspection only
+(0006's hunk context now uses 161's five-argument `RegExpSearcherRaw`). Tracked in #52.
+
+Verified by gate run 46247445753 at `8d9637c` (full gate, every jit-test, pin `ff371af`, which adds the three
+161 AOT exclusions): every shard green, 0 failed in both lanes; verified results AOT 13615, interpreter 13809.
