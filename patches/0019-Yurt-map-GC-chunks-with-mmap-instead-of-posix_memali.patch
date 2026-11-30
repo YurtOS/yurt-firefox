@@ -1,0 +1,145 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Ofer Samocha <ofersa@gmail.com>
+Date: Mon, 30 Nov 2026 13:00:38 +0200
+Subject: [PATCH] Yurt: map GC chunks with mmap instead of posix_memalign
+
+Yurt (wasm32-yurt-linux-musl) builds as WASI, so js/src/gc/Memory.cpp took
+the __wasi__ branches: MapAlignedPages was posix_memalign(alignment, length)
+and UnmapPages was free(). Yurt's musl serves posix_memalign(1 MiB, 1 MiB) with
+length + alignment from its heap and keeps the slack, so each 1 MiB GC chunk
+cost about 2 MiB of guest memory: 256 chunks took 528 MiB, and only 484
+fit in a 1 GiB sandbox. A Node embedding with a 256 MiB GC heap limit ran
+out of guest memory before the limit and crashed in the GC ("[unhandlable
+oom] Failed to allocate new chunk during GC").
+
+Yurt also defines __linux__ and has a real mmap/munmap, so under
+__wasi__ && __linux__:
+- MapInternal is an anonymous mmap (desired is a hint, as on Linux) and
+  UnmapInternal is munmap, the native branches;
+- MapAlignedPages reserves length + alignment - pageSize with
+  MapAlignedPagesSlow (compiled for Yurt now; native systems use it as a
+  fallback) and unmaps the unaligned head and tail, falling back to
+  MapAlignedPagesLastDitch; 256 chunks now take 257 MiB, and 998 fit.
+  Chunks rely on anonymous maps being zero-filled, as on Linux, instead of
+  the old memset.
+
+Plain WASI (wasi-libc, no __linux__) is unchanged. Decommit is unchanged: the
+__wasi__ MarkPagesUnusedSoft still reports failure, and Yurt's 16 KiB page
+differs from the GC's PageSize, so decommit stays disabled. Patch 0016 still
+keeps large buffers from shrinking in place on any __wasi__ target; its
+comment now says that a partial unmap would work on Yurt and that the guard
+stays until shrinking in place is tested there.
+
+diff --git a/js/src/gc/BufferAllocator.cpp b/js/src/gc/BufferAllocator.cpp
+index 061aadf8299e..c23d3fdf92cc 100644
+--- a/js/src/gc/BufferAllocator.cpp
++++ b/js/src/gc/BufferAllocator.cpp
+@@ -3691,9 +3691,11 @@ bool BufferAllocator::shrinkLarge(LargeBuffer* buffer, size_t newBytes) {
+   // track virtual size as well as committed size. This would also allow us to
+   // grow the allocation again if necessary.
+   //
+-  // The same goes for WASI, where MapAlignedPages is posix_memalign and
++  // The same goes for plain WASI, where MapAlignedPages is posix_memalign and
+   // UnmapPages is free(): freeing the tail would pass free() an interior
+-  // pointer of the block.
++  // pointer of the block. Yurt (WASI with __linux__) maps with mmap, so a
++  // partial unmap would work there, but the guard stays until shrinking in
++  // place is tested on Yurt.
+   return false;
+ #else
+   MOZ_ASSERT(buffer->zone() == zone);
+diff --git a/js/src/gc/Memory.cpp b/js/src/gc/Memory.cpp
+index 68bd0bb4d555..5c8914820582 100644
+--- a/js/src/gc/Memory.cpp
++++ b/js/src/gc/Memory.cpp
+@@ -37,8 +37,12 @@
+ #    include <sys/syscall.h>
+ #  endif
+ 
+-#  if !defined(__wasi__)
++#  if !defined(__wasi__) || defined(__linux__)
++// Yurt (wasm32-yurt-linux-musl) builds as WASI but defines __linux__ too: its
++// musl has a real mmap/munmap, which the GC uses for its chunks below.
+ #    include <sys/mman.h>
++#  endif
++#  if !defined(__wasi__)
+ #    include <sys/resource.h>
+ #    include <sys/stat.h>
+ #    include <sys/types.h>
+@@ -195,10 +199,10 @@ template <bool AlwaysGetNew = true>
+ static bool TryToAlignChunk(void** aRegion, void** aRetainedRegion,
+                             size_t length, size_t alignment, Commit commit);
+ 
+-#ifndef __wasi__
++#if !defined(__wasi__) || defined(__linux__)
+ static void* MapAlignedPagesSlow(size_t length, size_t alignment,
+                                  Commit commit);
+-#endif  // wasi
++#endif  // !wasi || Yurt
+ static void* MapAlignedPagesLastDitch(size_t length, size_t alignment,
+                                       StallAndRetry stallAndRetry,
+                                       Commit commit);
+@@ -243,6 +247,13 @@ static inline void* MapInternal(void* desired, size_t length, Commit commit) {
+   } else {
+     region = VirtualAlloc(desired, length, flags, DWORD(PageAccess::ReadWrite));
+   }
++#elif defined(__wasi__) && defined(__linux__)
++  // Yurt: plain anonymous mmap (zero-filled, as on Linux).
++  region = mmap(desired, length, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON,
++                -1, 0);
++  if (region == MAP_FAILED) {
++    return nullptr;
++  }
+ #elif defined(__wasi__)
+   if (int err = posix_memalign(&region, gc::SystemPageSize(), length)) {
+     MOZ_RELEASE_ASSERT(err == ENOMEM);
+@@ -268,7 +279,7 @@ static inline void UnmapInternal(void* region, size_t length) {
+ 
+ #ifdef XP_WIN
+   MOZ_RELEASE_ASSERT(VirtualFree(region, 0, MEM_RELEASE) != 0);
+-#elif defined(__wasi__)
++#elif defined(__wasi__) && !defined(__linux__)
+   free(region);
+ #else
+   if (munmap(region, length)) {
+@@ -582,7 +593,21 @@ void* MapAlignedPages(size_t length, size_t alignment,
+     alignment = allocGranularity;
+   }
+ 
+-#ifdef __wasi__
++#if defined(__wasi__) && defined(__linux__)
++  // Yurt: its musl serves posix_memalign(1 MiB, 1 MiB) with length +
++  // alignment from the heap and keeps the slack, so every GC chunk cost about
++  // 2 MiB of the guest's memory. Reserve length + alignment - pageSize with
++  // mmap and unmap the unaligned head and tail instead: the native fallback
++  // below, used first here. Anonymous maps are zero-filled, as on Linux.
++  void* region = MapAlignedPagesSlow(length, alignment, commit);
++  if (!region) {
++    // Not enough contiguous space for the reservation: try the last ditch
++    // allocator, as below.
++    region = MapAlignedPagesLastDitch(length, alignment, stallAndRetry, commit);
++  }
++  MOZ_ASSERT_IF(region, OffsetFromAligned(region, alignment) == 0);
++  return region;
++#elif defined(__wasi__)
+   void* region = nullptr;
+   if (int err = posix_memalign(&region, alignment, length)) {
+     MOZ_ASSERT(err == ENOMEM);
+@@ -766,7 +791,7 @@ static void* MapAlignedPagesRandom(size_t length, size_t alignment,
+ 
+ #endif  // defined(JS_64BIT)
+ 
+-#ifndef __wasi__
++#if !defined(__wasi__) || defined(__linux__)
+ static void* MapAlignedPagesSlow(size_t length, size_t alignment,
+                                  Commit commit) {
+   void* alignedRegion = nullptr;
+@@ -807,7 +832,7 @@ static void* MapAlignedPagesSlow(size_t length, size_t alignment,
+ 
+   return alignedRegion;
+ }
+-#endif  // wasi
++#endif  // !wasi || Yurt
+ 
+ /*
+  * In a low memory or high fragmentation situation, alignable chunks of the
