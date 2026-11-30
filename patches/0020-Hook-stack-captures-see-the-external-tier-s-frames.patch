@@ -1,0 +1,492 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Ofer Samocha <ofersa@gmail.com>
+Date: Mon, 30 Nov 2026 17:07:02 +0200
+Subject: [PATCH] Hook: stack captures see the external tier's frames
+
+SavedStacks::insertFrames (Error.stack), the Error constructor's fileName,
+lineNumber and columnNumber, and PopulateReportBlame (an error report's
+location) walk the engine's frames, and the external tier's frames sit on
+no activation, so they were missing from all three. Add an appended hook,
+forEachFrame(cx, frame, closure), that reports the tier's live frames newest
+first, each with its script, bytecode offset and the activation recorded
+when the tier entered it. The engine merges them with its own frames by the
+rule innermostFrame uses: a tier frame is above an engine frame unless the
+engine frame's activation is newer. A table that does not name it leaves it
+null.
+
+diff --git a/js/public/ExternalCompilerHooks.h b/js/public/ExternalCompilerHooks.h
+index ed9469114986..6bf849d7f74e 100644
+--- a/js/public/ExternalCompilerHooks.h
++++ b/js/public/ExternalCompilerHooks.h
+@@ -63,6 +63,17 @@ enum class ExternalObjectMutation : uint32_t {
+ 
+ enum class ExternalEnterStatus : uint32_t { NotEntered, Ok, Error };
+ 
++// One of the external tier's frames, for ExternalCompilerHooks::forEachFrame.
++struct ExternalTierFrame {
++  // The frame's script, and the offset in its bytecode of the op the frame
++  // is executing (the call it is making, or the op that is throwing).
++  JSScript* script;
++  uint32_t pcOffset;
++  // The activation that was cx->activation() when the tier recorded the
++  // frame (null if none was), as for innermostFrame.
++  js::Activation* activation;
++};
++
+ // Every hook receives the context the engine is running on. The one site
+ // without a context of its own, the slot-store choke, passes the runtime's
+ // main context.
+@@ -187,6 +198,23 @@ struct ExternalCompilerHooks {
+   // Null means never. Appended last: a table that does not name it leaves
+   // it null.
+   JSScript* (*innermostFrame)(JSContext* cx, js::Activation** activation);
++
++  // Stack captures. Error.stack (SavedStacks), an Error's fileName,
++  // lineNumber and columnNumber, and an error report's location walk the
++  // engine's frames, which do not include the external tier's. Call
++  // `frame(closure, f)` for each of the tier's frames live on `cx`, newest
++  // first, and stop when it returns false. The frames must nest as calls do.
++  // The engine places a tier frame above an engine frame unless the engine
++  // frame's activation is newer than the tier frame's (as for
++  // innermostFrame). It is called while an error is reported, including
++  // over-recursion and with an exception pending: it must not GC, run
++  // script, throw or report, and should use little stack. A frame with a
++  // null script or an offset outside its script is ignored. Null means none.
++  // Appended last: a table that does not name it leaves it null.
++  void (*forEachFrame)(JSContext* cx,
++                       bool (*frame)(void* closure,
++                                     const ExternalTierFrame& f),
++                       void* closure);
+ };
+ 
+ // Register (or, with nullptr, unregister) the hook table on a runtime. The
+diff --git a/js/src/vm/ErrorObject.cpp b/js/src/vm/ErrorObject.cpp
+index 6db2cd4c01a3..7373587a7cc7 100644
+--- a/js/src/vm/ErrorObject.cpp
++++ b/js/src/vm/ErrorObject.cpp
+@@ -287,11 +287,26 @@ static ErrorObject* CreateErrorObject(JSContext* cx, const CallArgs& args,
+   // Find the scripted caller, but only ones we're allowed to know about.
+   NonBuiltinFrameIter iter(cx, cx->realm()->principals());
+ 
++  // A frame of the external tier above the iterator's, which it cannot see.
++  RootedScript tierScript(cx);
++  jsbytecode* tierPc = nullptr;
++#ifdef JS_EXTERNAL_COMPILER_HOOKS
++  ExternalNonBuiltinFrame(cx, iter.done() ? nullptr : iter.activation(),
++                          &tierScript, &tierPc);
++#endif
++
+   RootedString fileName(cx);
+   uint32_t sourceId = 0;
+   if (!hasOptions && args.length() > messageArg + 1 &&
+       IsUsableLegacyErrorArg(args[messageArg + 1])) {
+     fileName = ToString<CanGC>(cx, args[messageArg + 1]);
++  } else if (tierScript) {
++    fileName = cx->runtime()->emptyString;
++    if (const char* cfilename = tierScript->filename()) {
++      fileName = JS_NewStringCopyUTF8Z(
++          cx, JS::ConstUTF8CharsZ(cfilename, strlen(cfilename)));
++    }
++    sourceId = tierScript->scriptSource()->id();
+   } else {
+     fileName = cx->runtime()->emptyString;
+     if (!iter.done()) {
+@@ -315,6 +330,10 @@ static ErrorObject* CreateErrorObject(JSContext* cx, const CallArgs& args,
+     if (!ToUint32(cx, args[messageArg + 2], &lineNumber)) {
+       return nullptr;
+     }
++  } else if (tierScript) {
++    JS::LimitedColumnNumberOneOrigin tmp;
++    lineNumber = PCToLineNumber(tierScript, tierPc, &tmp);
++    columnNumber = JS::ColumnNumberOneOrigin(tmp.oneOriginValue());
+   } else {
+     JS::TaggedColumnNumberOneOrigin tmp;
+     lineNumber = iter.done() ? 0 : iter.computeLine(&tmp);
+diff --git a/js/src/vm/ErrorReporting.cpp b/js/src/vm/ErrorReporting.cpp
+index d5ec6ac54625..79d75cc6304b 100644
+--- a/js/src/vm/ErrorReporting.cpp
++++ b/js/src/vm/ErrorReporting.cpp
+@@ -22,6 +22,7 @@
+ #include "vm/FrameIter.h"
+ #include "vm/GlobalObject.h"
+ #include "vm/JSContext.h"
++#include "vm/SavedStacks.h"
+ 
+ using namespace js;
+ 
+@@ -188,6 +189,24 @@ static void PopulateReportBlame(JSContext* cx, JSErrorReport* report) {
+    * rather than a builtin frame and which we're allowed to know about.
+    */
+   NonBuiltinFrameIter iter(cx, realm->principals());
++
++#ifdef JS_EXTERNAL_COMPILER_HOOKS
++  // A frame of the external tier above the iterator's, which it cannot see.
++  JS::Rooted<JSScript*> tierScript(cx);
++  jsbytecode* tierPc = nullptr;
++  ExternalNonBuiltinFrame(cx, iter.done() ? nullptr : iter.activation(),
++                          &tierScript, &tierPc);
++  if (tierScript) {
++    report->filename = JS::ConstUTF8CharsZ(tierScript->filename());
++    report->sourceId = tierScript->scriptSource()->id();
++    JS::LimitedColumnNumberOneOrigin column;
++    report->lineno = PCToLineNumber(tierScript, tierPc, &column);
++    report->column = JS::ColumnNumberOneOrigin(column.oneOriginValue());
++    report->isMuted = tierScript->mutedErrors();
++    return;
++  }
++#endif
++
+   if (iter.done()) {
+     return;
+   }
+diff --git a/js/src/vm/SavedStacks.cpp b/js/src/vm/SavedStacks.cpp
+index 7c26d9c97525..f6885a8d766c 100644
+--- a/js/src/vm/SavedStacks.cpp
++++ b/js/src/vm/SavedStacks.cpp
+@@ -18,6 +18,9 @@
+ #include "js/CharacterEncoding.h"
+ #include "js/ColumnNumber.h"  // JS::LimitedColumnNumberOneOrigin, JS::TaggedColumnNumberOneOrigin
+ #include "js/ErrorReport.h"           // JSErrorBase
++#ifdef JS_EXTERNAL_COMPILER_HOOKS
++#  include "js/ExternalCompilerHooks.h"
++#endif
+ #include "js/friend/ErrorMessages.h"  // js::GetErrorMessage, JSMSG_*
+ #include "js/PropertyAndElement.h"    // JS_DefineProperty, JS_GetProperty
+ #include "js/PropertySpec.h"
+@@ -1409,6 +1412,115 @@ static inline bool captureIsSatisfied(JSContext* cx, JSPrincipals* principals,
+   return capture.match(m);
+ }
+ 
++#ifdef JS_EXTERNAL_COMPILER_HOOKS
++bool ExternalTierFrames::init(JSContext* cx) {
++  JS::ExternalCompilerHooks* hooks = cx->externalCompilerHooks();
++  if (!hooks || !hooks->forEachFrame) {
++    return true;
++  }
++  struct Closure {
++    ExternalTierFrames* self;
++    bool ok = true;
++  } closure{this};
++  // The hook must not GC: the scripts go into the rooted vector as they
++  // come (appending does not GC). A frame whose offset is not in its script
++  // is dropped.
++  JS::AutoAssertNoGC nogc(cx);
++  hooks->forEachFrame(
++      cx,
++      [](void* data, const JS::ExternalTierFrame& f) -> bool {
++        auto* c = static_cast<Closure*>(data);
++        if (!f.script || f.pcOffset >= f.script->length()) {
++          return true;
++        }
++        c->ok = c->self->scripts_.append(f.script) &&
++                c->self->pcOffsets_.append(f.pcOffset) &&
++                c->self->activations_.append(f.activation);
++        return c->ok;
++      },
++      &closure);
++  // TempAllocPolicy reported a failed append.
++  return closure.ok;
++}
++
++// Whether a tier frame recorded with activation `recorded` is above an
++// engine frame on `act`. Newest first: reaching `act` before `recorded`
++// means the engine frame is above. The same activation means the tier frame
++// is above (the engine loop that owns it is blocked while a tier frame it
++// called runs).
++static bool TierFrameAbove(JSContext* cx, Activation* recorded,
++                           Activation* act) {
++  if (!act) {
++    return true;
++  }
++  for (Activation* a = cx->activation(); a; a = a->prev()) {
++    if (a == recorded) {
++      return true;
++    }
++    if (a == act) {
++      return false;
++    }
++  }
++  return true;
++}
++
++bool ExternalTierFrames::aboveEngineFrame(JSContext* cx,
++                                          Activation* act) const {
++  MOZ_ASSERT(!done());
++  return TierFrameAbove(cx, activation(), act);
++}
++
++void ExternalNonBuiltinFrame(JSContext* cx, Activation* iterActivation,
++                             MutableHandleScript scriptp, jsbytecode** pcp) {
++  scriptp.set(nullptr);
++  JS::ExternalCompilerHooks* hooks = cx->externalCompilerHooks();
++  if (!hooks || !hooks->forEachFrame) {
++    return;
++  }
++  struct Closure {
++    JSContext* cx;
++    Activation* iterActivation;
++    JSPrincipals* principals;
++    JSSubsumesOp subsumes;
++    JSScript* script = nullptr;
++    uint32_t pcOffset = 0;
++  } closure{cx, iterActivation, cx->realm()->principals(), nullptr};
++  if (closure.principals) {
++    closure.subsumes = cx->runtime()->securityCallbacks->subsumes;
++  }
++  // Tier frames above the iterator's are a prefix of the newest-first list.
++  JS::AutoAssertNoGC nogc(cx);
++  hooks->forEachFrame(
++      cx,
++      [](void* data, const JS::ExternalTierFrame& f) -> bool {
++        auto* c = static_cast<Closure*>(data);
++        if (!TierFrameAbove(c->cx, f.activation, c->iterActivation)) {
++          return false;
++        }
++        // NonBuiltinFrameIter skips self-hosted frames and frames whose
++        // principals the current realm's do not subsume (vm/FrameIter.cpp).
++        if (!f.script || f.pcOffset >= f.script->length() ||
++            (f.script->selfHosted() && !SelfHostedFramesVisible())) {
++          return true;
++        }
++        if (c->subsumes) {
++          JS::AutoSuppressGCAnalysis nogc;
++          if (!c->subsumes(c->principals, f.script->realm()->principals())) {
++            return true;
++          }
++        }
++        c->script = f.script;
++        c->pcOffset = f.pcOffset;
++        return false;
++      },
++      &closure);
++  if (closure.script) {
++    scriptp.set(closure.script);
++    *pcp = closure.script->offsetToPC(closure.pcOffset);
++  }
++}
++#endif
++
+ bool SavedStacks::insertFrames(JSContext* cx, MutableHandle<SavedFrame*> frame,
+                                JS::StackCapture&& capture,
+                                HandleObject startAtObj) {
+@@ -1480,8 +1592,72 @@ bool SavedStacks::insertFrames(JSContext* cx, MutableHandle<SavedFrame*> frame,
+   RootedField<JSAtom*, 3> causeAtom(roots);
+   RootedField<SavedFrame*> asyncParent(roots);
+ 
++#ifdef JS_EXTERNAL_COMPILER_HOOKS
++  // The external tier's frames, merged in above the engine frame each one
++  // is above. They have no frame pointer: nothing caches them.
++  ExternalTierFrames tier(cx);
++  if (!tier.init(cx)) {
++    return false;
++  }
++  // Set when no more tier frames may be pushed: the capture is satisfied, or
++  // the walk stopped to leave the trace empty.
++  bool tierSatisfied = false;
++  RootedScript tierScript(cx);
++  // Push the tier frames above an engine frame on `act` (null: all that are
++  // left). False on error.
++  auto pushTierFrames = [&](Activation* act) -> bool {
++    for (; !tier.done() && tier.aboveEngineFrame(cx, act); tier.popFront()) {
++      tierScript = tier.script();
++      jsbytecode* pc = tier.pc();
++      {
++        AutoRealmUnchecked ar(cx, tierScript->realm());
++        if (!cx->realm()->savedStacks().getLocation(cx, tierScript, pc,
++                                                    &location)) {
++          return false;
++        }
++      }
++      displayAtom = tierScript->function()
++                        ? tierScript->function()->fullDisplayAtom()
++                        : nullptr;
++      JSPrincipals* principals = tierScript->realm()->principals();
++      if (seenStartAt) {
++        framePushed = true;
++        if (!stackChain.emplaceBack(location.source(), location.sourceId(),
++                                    location.line(), location.column(),
++                                    displayAtom,
++                                    nullptr,  // asyncCause
++                                    nullptr,  // parent (not known yet)
++                                    principals, tierScript->mutedErrors())) {
++          return false;
++        }
++      }
++      if (framePushed &&
++          captureIsSatisfied(cx, principals, location.source(), capture)) {
++        tierSatisfied = true;
++        return true;
++      }
++      if (!seenStartAt && startAt->hasBaseScript() &&
++          startAt->baseScript() == tierScript) {
++        seenStartAt = true;
++      }
++      if (framePushed && capture.is<JS::MaxFrames>()) {
++        capture.as<JS::MaxFrames>().maxFrames--;
++      }
++    }
++    return true;
++  };
++#endif
++
+   while (!iter.done()) {
+     Activation& activation = *iter.activation();
++#ifdef JS_EXTERNAL_COMPILER_HOOKS
++    if (!pushTierFrames(&activation)) {
++      return false;
++    }
++    if (tierSatisfied) {
++      break;
++    }
++#endif
+     Maybe<LiveSavedFrameCache::FramePtr> framePtr =
+         LiveSavedFrameCache::FramePtr::create(cx, iter);
+ 
+@@ -1601,9 +1777,14 @@ bool SavedStacks::insertFrames(JSContext* cx, MutableHandle<SavedFrame*> frame,
+     // stack.
+     //
+     // Captures using FirstSubsumedFrame expect us to ignore async parents.
++    bool noFramesLeft = iter.done();
++#ifdef JS_EXTERNAL_COMPILER_HOOKS
++    // The tier's frames below every engine frame are frames too.
++    noFramesLeft = noFramesLeft && tier.done();
++#endif
+     bool hasAsyncStackToAdopt =
+         iter.activation() != &activation && activation.asyncStack() &&
+-        (activation.asyncCallIsExplicit() || iter.done()) &&
++        (activation.asyncCallIsExplicit() || noFramesLeft) &&
+         !capture.is<JS::FirstSubsumedFrame>();
+ 
+     // If we're censoring the stack for Error.captureStackTrace we also
+@@ -1611,6 +1792,9 @@ bool SavedStacks::insertFrames(JSContext* cx, MutableHandle<SavedFrame*> frame,
+     // we actually saw a frame; stop walking the trace if we haven't
+     // seen anything.
+     if (hasAsyncStackToAdopt && stackChain.length() == 0) {
++#ifdef JS_EXTERNAL_COMPILER_HOOKS
++      tierSatisfied = true;  // the trace stays empty
++#endif
+       break;
+     }
+ 
+@@ -1667,6 +1851,20 @@ bool SavedStacks::insertFrames(JSContext* cx, MutableHandle<SavedFrame*> frame,
+     }
+   }
+ 
++#ifdef JS_EXTERNAL_COMPILER_HOOKS
++  // The engine's frames ran out (no cache hit, async parent or satisfied
++  // capture stopped the walk): the tier frames left are below them all.
++  // (Each capture asks the tier for its whole stack and compares
++  // activations per frame; a tier keeps its stacks shallow enough.)
++  if (iter.done() && !tierSatisfied &&
++      (stackChain.empty() ||
++       !stackChain[stackChain.length() - 1].parent())) {
++    if (!pushTierFrames(nullptr)) {
++      return false;
++    }
++  }
++#endif
++
+   // Iterate through |stackChain| in reverse order and get or create the
+   // actual SavedFrame instances.
+   frame.set(cachedParentFrame);
+@@ -1908,13 +2106,22 @@ bool SavedStacks::getLocation(JSContext* cx, const FrameIter& iter,
+   }
+ 
+   RootedScript script(cx, iter.script());
+-  jsbytecode* pc = iter.pc();
++  return getLocation(cx, script, iter.pc(), locationp);
++}
++
++bool SavedStacks::getLocation(JSContext* cx, HandleScript script,
++                              jsbytecode* pc,
++                              MutableHandle<LocationValue> locationp) {
++  MOZ_DIAGNOSTIC_ASSERT(&cx->realm()->savedStacks() == this);
++  cx->check(script);
+ 
+   PCLocationMap::AddPtr p = pcLocationMap.lookupForAdd(PCKey(script, pc));
+ 
+   if (!p) {
+     Rooted<JSAtom*> source(cx);
+-    if (const char16_t* displayURL = iter.displayURL()) {
++    ScriptSource* ss = script->scriptSource();
++    if (const char16_t* displayURL =
++            ss->hasDisplayURL() ? ss->displayURL() : nullptr) {
+       source = AtomizeChars(cx, displayURL, js_strlen(displayURL));
+     } else {
+       const char* filename = script->filename() ? script->filename() : "";
+diff --git a/js/src/vm/SavedStacks.h b/js/src/vm/SavedStacks.h
+index b7dfe4dd98ee..fe26fe9a368f 100644
+--- a/js/src/vm/SavedStacks.h
++++ b/js/src/vm/SavedStacks.h
+@@ -10,8 +10,10 @@
+ #include "mozilla/Maybe.h"
+ 
+ #include "js/ColumnNumber.h"  // JS::TaggedColumnNumberOneOrigin
++#include "js/GCVector.h"
+ #include "js/HashTable.h"
+ #include "js/Stack.h"
++#include "js/Vector.h"
+ #include "vm/JSScript.h"
+ #include "vm/SavedFrame.h"
+ 
+@@ -297,6 +299,9 @@ class SavedStacks {
+ 
+   [[nodiscard]] bool getLocation(JSContext* cx, const FrameIter& iter,
+                                  MutableHandle<LocationValue> locationp);
++  [[nodiscard]] bool getLocation(JSContext* cx, HandleScript script,
++                                 jsbytecode* pc,
++                                 MutableHandle<LocationValue> locationp);
+ };
+ 
+ template <typename Wrapper>
+@@ -334,6 +339,50 @@ js::SavedFrame* UnwrapSavedFrame(JSContext* cx, JSPrincipals* principals,
+                                  JS::SavedFrameSelfHosted selfHosted,
+                                  bool& skippedAsync);
+ 
++#ifdef JS_EXTERNAL_COMPILER_HOOKS
++/*
++ * The external tier's frames live on a context
++ * (ExternalCompilerHooks::forEachFrame), newest first. The engine's frame
++ * iterators do not see them; a capture merges them in: a tier frame is above
++ * an engine frame unless the engine frame's activation is newer than the
++ * tier frame's (an activation pushed after the tier entered holds frames
++ * above it).
++ */
++class MOZ_RAII ExternalTierFrames {
++  JS::RootedVector<JSScript*> scripts_;
++  Vector<uint32_t, 8, TempAllocPolicy> pcOffsets_;
++  Vector<Activation*, 8, TempAllocPolicy> activations_;
++  size_t next_ = 0;
++
++ public:
++  explicit ExternalTierFrames(JSContext* cx)
++      : scripts_(cx), pcOffsets_(cx), activations_(cx) {}
++
++  // Ask the tier for its frames. False on OOM (reported).
++  [[nodiscard]] bool init(JSContext* cx);
++
++  bool done() const { return next_ == scripts_.length(); }
++  JSScript* script() const { return scripts_[next_]; }
++  jsbytecode* pc() const { return script()->offsetToPC(pcOffsets_[next_]); }
++  Activation* activation() const { return activations_[next_]; }
++  void popFront() { next_++; }
++
++  // Whether the next tier frame is above an engine frame on `act`.
++  bool aboveEngineFrame(JSContext* cx, Activation* act) const;
++};
++
++/*
++ * The innermost of the external tier's frames that a NonBuiltinFrameIter
++ * would report (not self-hosted, and with principals the current realm's
++ * subsume), if it is above the frame that iterator found on `iterActivation`
++ * (null: it found none): *scriptp is its script and *pcp its pc, or *scriptp
++ * is null when the iterator's frame stands. Does not GC.
++ */
++extern void ExternalNonBuiltinFrame(JSContext* cx, Activation* iterActivation,
++                                    MutableHandleScript scriptp,
++                                    jsbytecode** pcp);
++#endif
++
+ } /* namespace js */
+ 
+ #endif /* vm_SavedStacks_h */
