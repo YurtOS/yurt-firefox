@@ -512,6 +512,28 @@ tag=engine-v$UV-1" "$(cat "$BASE/gh-out")" "outputs"
   run_check bogus x; assert_eq 2 "$RC" "unknown subcommand"
 }
 
+# release-check.sh version: UPSTREAM's Firefox version, the one a release tag
+# must name, for a build that packages without a tag (engine.yml's contract
+# check).
+t_check_version() {
+  local UV
+  UV=$(sed -n 's/^tag=FIREFOX_\(.*\)_RELEASE$/\1/p' "$ROOT/UPSTREAM" | tr _ .)
+  run_check version
+  assert_eq 0 "$RC" "$OUT"
+  assert_eq "$UV" "$OUT" "version"
+  [ ! -s "$BASE/gh-out" ] || { echo "outputs written: $(cat "$BASE/gh-out")" >&2; return 1; }
+  # The version is the one check_tag compares a tag to.
+  run_check tag "engine-v$UV-1"; assert_eq 0 "$RC" "$OUT"
+  run_check version extra; assert_eq 2 "$RC" "extra argument: $OUT"
+  # A pin that is not a Firefox release tag has no version.
+  local d
+  d=$(mktemp -d "$BASE/ver.XXXXXX")
+  printf 'url=https://h.test/r\ntag=NOT_A_RELEASE\ncommit=%s\ntree=%s\n' \
+    0123456789abcdef0123456789abcdef01234567 0123456789abcdef0123456789abcdef01234567 >"$d/UPSTREAM"
+  CHECK_ROOT=$d run_check version
+  assert_eq 1 "$RC" "bad tag: $OUT"
+}
+
 # nm_fixture: a NightMonkey-like repo: A (required) -> B (pin) -> C (yurt tip),
 # and S, a side commit off A that never merged; a full clone NM; a root R
 # with RELEASE_REQUIRES_NIGHTMONKEY=A and NIGHTMONKEY_PIN=B.
@@ -1215,6 +1237,7 @@ run_test "release.yml: each step calls its script" t_steps
 run_test "release.yml: accept validates the NightMonkey pin" t_accept_pin
 run_test "require-ref-on-main.sh" t_require_ref_on_main
 run_test "release-check.sh tag" t_check_tag
+run_test "release-check.sh version" t_check_version
 run_test "release-check.sh nightmonkey" t_check_nightmonkey
 run_test "release-check.sh tag-commit" t_check_tag_commit
 run_test "release-set.sh prepare" t_prepare_ok
