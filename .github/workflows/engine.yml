@@ -138,6 +138,9 @@ jobs:
           [ "$out" = 42 ] || { echo "smoke: script expected 42, got '$out'" >&2; exit 1; }
           echo "smoke ok: $out"
 
+      - name: TEMP inject a producer path
+        run: echo "/* built in $HOME */" > firefox/obj-nightmonkey-sm/dist/include-private/yurt-leak-probe.h
+
       # Builds that do not package (pull requests, main, dispatches) still run
       # the packager on what they built, so a producer path in the exported
       # headers fails the pull request instead of the release dry run after
