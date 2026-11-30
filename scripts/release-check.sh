@@ -5,6 +5,10 @@
 #     ... without leading zeros) and <version> UPSTREAM's Firefox version
 #     (FIREFOX_147_0_4_RELEASE -> 147.0.4). Prints version=, revision= and
 #     tag= lines, also to $GITHUB_OUTPUT when set (only on success).
+#   release-check.sh version
+#     Prints UPSTREAM's Firefox version alone (the one a release tag must
+#     name), for a build that packages without a tag (engine.yml's package
+#     contract check). Nothing is written to $GITHUB_OUTPUT.
 #   release-check.sh tag-commit <tag> <commit>
 #     publish: fetches the tag from origin (forced, so a stale local tag is
 #     replaced; three tries) and requires it, peeled to a commit, to be
@@ -29,7 +33,7 @@ ROOT=${PQ_ROOT:-$SELF}
 . "$SELF/scripts/lib/package-contract.sh"
 
 usage() {
-  echo "usage: release-check.sh tag <tag> | tag-commit <tag> <commit> | nightmonkey <dir>" >&2
+  echo "usage: release-check.sh tag <tag> | version | tag-commit <tag> <commit> | nightmonkey <dir>" >&2
   exit 2
 }
 die() { echo "release-check: $*" >&2; exit 1; }
@@ -45,16 +49,28 @@ read_sha() {
   printf '%s\n' "$v"
 }
 
+# read_upstream: sets PQ_TAG and UPSTREAM_VERSION, UPSTREAM's Firefox version
+# (FIREFOX_147_0_4_RELEASE -> 147.0.4). The one place it is derived. Not run in
+# a subshell, so the globals survive.
+read_upstream() {
+  pq_read_pin "$ROOT/UPSTREAM" || exit 1
+  UPSTREAM_VERSION=$(pc_firefox_version "$PQ_TAG") || exit 1
+}
+
+print_version() {
+  read_upstream
+  printf '%s\n' "$UPSTREAM_VERSION"
+}
+
 check_tag() {
-  local tag=$1 version revision upstream_version
+  local tag=$1 version revision
   [[ $tag =~ ^engine-v([0-9]+(\.[0-9]+)+)-([1-9][0-9]*)$ ]] ||
     die "tag '$tag' is not engine-v<version>-<n> (e.g. engine-v147.0.4-1)"
   version=${BASH_REMATCH[1]}
   revision=${BASH_REMATCH[3]}
-  pq_read_pin "$ROOT/UPSTREAM" || exit 1
-  upstream_version=$(pc_firefox_version "$PQ_TAG") || exit 1
-  [ "$version" = "$upstream_version" ] ||
-    die "tag '$tag' names version $version; UPSTREAM pins $PQ_TAG ($upstream_version)"
+  read_upstream
+  [ "$version" = "$UPSTREAM_VERSION" ] ||
+    die "tag '$tag' names version $version; UPSTREAM pins $PQ_TAG ($UPSTREAM_VERSION)"
   local out
   out=$(printf 'version=%s\nrevision=%s\ntag=%s' "$version" "$revision" "$tag")
   printf '%s\n' "$out"
@@ -108,6 +124,7 @@ check_nightmonkey() {
 [ $# -ge 1 ] || usage
 case $1:$# in
   tag:2) check_tag "$2" ;;
+  version:1) print_version ;;
   tag-commit:3) check_tag_commit "$2" "$3" ;;
   nightmonkey:2) check_nightmonkey "$2" ;;
   *) usage ;;

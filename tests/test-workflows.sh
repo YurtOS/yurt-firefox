@@ -496,6 +496,7 @@ t_gate_shard_inputs() {
 # engine.yml as a reusable workflow (release.yml calls it with package: true).
 ENGINE_PKG_STEP='Package the engine and test sources'
 ENGINE_UPLOAD_PKG_STEP='Upload the package'
+ENGINE_CHECK_STEP='Check the package contract'
 ENGINE_SAVE_STEP='Save ~/.mozbuild'
 
 # Contexts: an engine PR run, a main push, an engine dispatch, release.yml's
@@ -614,6 +615,63 @@ package-engine.sh --dist firefox/obj-nightmonkey-sm/dist --manifest build-manife
     PACKAGE_REVISION=1 STUB_ENGINE_RC=1 >/dev/null 2>&1 || rc=$?
   [ "$rc" -ne 0 ] || { echo "a failing engine packager passes the step" >&2; rm -rf "$d"; return 1; }
   ! grep -q '^artifact=' "$d/out" || { echo "artifact output written after a failure" >&2; rm -rf "$d"; return 1; }
+  rm -rf "$d"
+}
+
+# Every engine build that does not package checks the package contract (the
+# producer-path scan of scripts/lib/package-contract.sh) on what it built, so a
+# path leaking into include/ or include-private/ fails the pull request instead
+# of the release dry run after the merge. A release call packages (and
+# checks) itself, so it skips this step.
+t_engine_package_check_steps() {
+  local f="$WF/engine.yml" s n_smoke n_chk n_pkg ctx
+  s=$(step "$f" "$ENGINE_CHECK_STEP")
+  [ -n "$s" ] || { echo "no '$ENGINE_CHECK_STEP' step" >&2; return 1; }
+  n_smoke=$(body "$f" | grep -n -- '- name: Smoke$' | cut -d: -f1)
+  n_chk=$(body "$f" | grep -n -- "- name: $ENGINE_CHECK_STEP\$" | cut -d: -f1)
+  n_pkg=$(body "$f" | grep -n -- "- name: $ENGINE_PKG_STEP\$" | cut -d: -f1)
+  [ -n "$n_smoke" ] && [ -n "$n_chk" ] && [ -n "$n_pkg" ] && [ "$n_smoke" -lt "$n_chk" ] && [ "$n_chk" -lt "$n_pkg" ] ||
+    { echo "order is not smoke < check < package ($n_smoke $n_chk $n_pkg)" >&2; return 1; }
+  ! step_run "$f" "$ENGINE_CHECK_STEP" | grep -q '\${{' || { echo "check run: interpolates an expression" >&2; return 1; }
+  # It also runs after the Smoke step only: a failed smoke test stops the job.
+  [ -n "$(step_if "$f" "$ENGINE_CHECK_STEP")" ] || { echo "'$ENGINE_CHECK_STEP' has no if:" >&2; return 1; }
+  for ctx in "$CTX_PR" "$CTX_MAIN" "$CTX_DISPATCH"; do
+    assert_eq true "$(gh_eval "$(step_if "$f" "$ENGINE_CHECK_STEP")" "$ctx")" "check without package input ($ctx)"
+    assert_eq true "$(gh_eval "$(step_if "$f" "$ENGINE_CHECK_STEP")" "$ctx" '{"package":false}')" "check with package: false ($ctx)"
+  done
+  for ctx in "$CTX_TAG" "$CTX_DRY"; do
+    assert_eq false "$(gh_eval "$(step_if "$f" "$ENGINE_CHECK_STEP")" "$ctx" "$IN_CALL")" "check in a release call ($ctx)"
+  done
+}
+
+# The check step, executed with stub scripts: it packages the build's dist
+# with UPSTREAM's version (from release-check.sh, never a literal), a dummy
+# revision, a fresh output directory and no test sources, and uploads nothing.
+# A failing packager fails the step, and so does a failing version lookup,
+# which must stop the step before the packager runs (a failed $(...) inside an
+# argument does not stop a shell script).
+t_engine_package_check_exec() {
+  local f="$WF/engine.yml" d rc
+  d=$(mktemp -d)
+  mkdir -p "$d/scripts" "$d/tmp"
+  printf '#!/bin/sh\necho "${0##*/} $*" >>"$CALLS"\nexit "${STUB_ENGINE_RC:-0}"\n' >"$d/scripts/package-engine.sh"
+  printf '#!/bin/sh\necho "${0##*/} $*" >>"$CALLS"\n[ "${STUB_CHECK_RC:-0}" = 0 ] || exit "$STUB_CHECK_RC"\necho 161.0\n' >"$d/scripts/release-check.sh"
+  chmod +x "$d/scripts/"*.sh
+  : >"$d/calls"
+  exec_step "$f" "$ENGINE_CHECK_STEP" "$d" CALLS="$d/calls" RUNNER_TEMP="$d/tmp" >/dev/null 2>&1 ||
+    { echo "check step failed" >&2; rm -rf "$d"; return 1; }
+  assert_eq "release-check.sh version
+package-engine.sh --dist firefox/obj-nightmonkey-sm/dist --manifest build-manifest.json --out $d/tmp/package-check --version 161.0 --revision 1" \
+    "$(cat "$d/calls")" "check calls" || { rm -rf "$d"; return 1; }
+  : >"$d/calls"
+  rc=0
+  exec_step "$f" "$ENGINE_CHECK_STEP" "$d" CALLS="$d/calls" RUNNER_TEMP="$d/tmp" STUB_ENGINE_RC=1 >/dev/null 2>&1 || rc=$?
+  [ "$rc" -ne 0 ] || { echo "a failing packager passes the check step" >&2; rm -rf "$d"; return 1; }
+  : >"$d/calls"
+  rc=0
+  exec_step "$f" "$ENGINE_CHECK_STEP" "$d" CALLS="$d/calls" RUNNER_TEMP="$d/tmp" STUB_CHECK_RC=1 >/dev/null 2>&1 || rc=$?
+  [ "$rc" -ne 0 ] || { echo "a failing version lookup passes the check step" >&2; rm -rf "$d"; return 1; }
+  ! grep -q '^package-engine.sh' "$d/calls" || { echo "the packager ran without a version" >&2; rm -rf "$d"; return 1; }
   rm -rf "$d"
 }
 
@@ -862,6 +920,8 @@ run_test "engine.yml: smoke, wasmtime digest, triggers" t_engine
 run_test "engine.yml: workflow_call inputs and output" t_engine_call_inputs
 run_test "engine.yml: packaging only when called with package: true" t_engine_package_steps
 run_test "engine.yml: the package step runs both packagers" t_engine_package_exec
+run_test "engine.yml: a build that does not package checks the package contract" t_engine_package_check_steps
+run_test "engine.yml: the check step packages with UPSTREAM's version" t_engine_package_check_exec
 run_test "engine.yml: a release call never saves the cache" t_engine_call_cache
 run_test "engine.yml: a release call has its own concurrency group" t_engine_call_concurrency
 run_test "engine.yml: the manifest is uploaded after a failed packaging" t_engine_manifest_upload
