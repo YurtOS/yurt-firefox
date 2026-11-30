@@ -137,6 +137,20 @@ jobs:
           [ "$out" = 42 ] || { echo "smoke: script expected 42, got '$out'" >&2; exit 1; }
           echo "smoke ok: $out"
 
+      # Builds that do not package (pull requests, main, dispatches) still run
+      # the packager on what they built, so a producer path in the exported
+      # headers fails the pull request instead of the release dry run after
+      # the merge (#53). The version is UPSTREAM's, the revision a dummy, there
+      # are no test sources and nothing is uploaded; a release call packages
+      # for real below. The version is assigned first: a failed $(...) inside
+      # the packager's arguments would not stop the script.
+      - name: Check the package contract
+        if: ${{ !inputs.package }}
+        run: |
+          set -euo pipefail
+          version=$(scripts/release-check.sh version)
+          scripts/package-engine.sh --dist firefox/obj-nightmonkey-sm/dist --manifest build-manifest.json --out "$RUNNER_TEMP/package-check" --version "$version" --revision 1
+
       # Release builds only. The engine package (scripts/package-engine.sh)
       # records the test-source bundles' digests, so the bundles come first.
       # The tree is build-engine.sh's workdir (firefox/, with its objdir) and
