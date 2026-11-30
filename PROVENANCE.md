@@ -322,3 +322,65 @@ engine build), so the next release dry run is the check for 0018.
 An alternative owner was considered: leaving `shell/` out of 0009's `export_private_headers.py` objdir
 walk, since NightMonkey includes only the source headers `shell/jsoptparse.h` and `shell/jsshell.h`.
 0018 fixes the path where it is written instead, which holds for any consumer of the headers.
+
+## Patch 0019: GC chunks on Yurt come from mmap, not posix_memalign (2026-11-30)
+
+Yurt builds the engine as WASI (`__wasi__`, with `__linux__` too, as in 0012), so `js/src/gc/Memory.cpp`
+took its WASI branches: `MapAlignedPages` was `posix_memalign(alignment, length)` plus a `memset`, and
+`UnmapPages` was `free()`. musl serves `posix_memalign(1 MiB, 1 MiB)` with length + alignment from its heap
+and keeps the slack, so every 1 MiB GC chunk cost about 2 MiB of guest memory. A C probe (Yurt SDK 0.0.44,
+1 GiB sandbox) allocating 1 MiB-aligned 1 MiB chunks: 256 chunks raised VmSize by 528 MiB, and 484 fit. A
+Node embedding on NightMonkey that grows live objects up to a 256 MiB GC heap limit ran out of guest memory
+first and crashed in `[unhandlable oom] Failed to allocate new chunk during GC`.
+
+0019 gives Yurt (`__wasi__ && __linux__`) the native code: `MapInternal` is an anonymous `mmap` (the
+requested address is a hint), `UnmapInternal` is `munmap`, and `MapAlignedPages` reserves
+length + alignment - page size with `MapAlignedPagesSlow` (compiled for Yurt now) and unmaps the unaligned
+head and tail, falling back to `MapAlignedPagesLastDitch`. The same probe with that scheme: 256 chunks take
+257 MiB and 998 fit; chunks freed with `munmap` are reused and read zeros. Plain WASI (wasi-libc, no
+`__linux__`, the gate's build) compiles the code it did before.
+
+Unchanged on purpose: decommit (the WASI `MarkPagesUnusedSoft` still reports failure, and Yurt's 16 KiB
+page differs from the GC's 4 KiB `PageSize`, so `DecommitEnabled()` is false and it is never called), the
+mapped-memory counters (`RecordMemoryAlloc`/`Free` stay off on WASI), and 0016's guard, which still keeps
+large buffers from shrinking in place on every WASI target. A partial `munmap` would work on Yurt now, and 0019
+rewords 0016's comment to say so. The guard stays until shrinking in place is tested there.
+GC chunks rely on Yurt's anonymous maps being zero-filled, as on Linux, instead of the old `memset`.
+
+The queue tree moves to `41bd8981a63f7da581e278223cee5b691601f850` (`UPSTREAM`). The gate builds plain WASI,
+where 0019 compiles nothing new, so the evidence for it is that Node embedding built for Yurt with and
+without 0019: VmSize when the 256 MiB heap limit is reached went from about 820 to about 410 MiB (without
+NightMonkey), and from about 885 MiB and the crash to about 475 MiB and the expected heap-limit abort
+(NightMonkey, tier off).
+
+## Patch 0020: stack captures see the external tier's frames (2026-11-30)
+
+`SavedStacks::insertFrames` (`Error.stack`), the Error constructor's `fileName`, `lineNumber` and
+`columnNumber` (`NonBuiltinFrameIter` in `vm/ErrorObject.cpp`) and `PopulateReportBlame` (an error report's
+location) walk the engine's frames. NightMonkey's compiled frames sit on no activation, so an Error made in
+compiled code had no compiled frames in its stack and line 0, and an uncaught exception's report lost its
+location (NightMonkey issue #57). 0015's `innermostFrame` gives only the innermost calling frame's script, with no
+pc and no frames below it. 0020 appends a hook, `ExternalCompilerHooks::forEachFrame(cx, frame, closure)`: the
+tier calls `frame` for each of its live frames, newest first, with the frame's script, the bytecode offset it is
+executing and the activation recorded when the tier entered it (`JS::ExternalTierFrame`). The engine merges them
+with its own frames by 0015's rule: a tier frame is above an engine frame unless the engine frame's activation is
+newer. `insertFrames` pushes them (without a frame pointer, so the live saved-frame cache never holds them);
+the Error constructor and `PopulateReportBlame` take the first one that a `NonBuiltinFrameIter` would report
+(`js::ExternalNonBuiltinFrame`: not self-hosted, principals subsumed) when it is above the iterator's frame.
+`SavedStacks::getLocation` gains a script-and-pc overload, which the frame-iterator version now calls. A frame
+whose offset is not in its script is dropped. The hook must not GC (asserted around the call); the scripts it
+reports are rooted as they come. An implicit async parent is adopted only when no tier frames are left either.
+
+Null (every table that does not name it) changes nothing, so the pinned gate passes with the current
+`NIGHTMONKEY_PIN`; NightMonkey implements the hook after the engine release that carries 0020. The hook table is
+appended to, not reordered (`tests/test-hook-table-order.sh` checks that every hook patch from 0013 on only
+appends, and that it catches an insertion), and
+`JSContext`'s layout is unchanged. The queue tree moves to `ca9645af8af9bdde4888d27aaf96976f21ca3fed`
+(`UPSTREAM`).
+
+Evidence: the three changed unified sources (`vm/ErrorObject.cpp`, `vm/ErrorReporting.cpp`,
+`vm/SavedStacks.cpp`, in `Unified_cpp_js_src_vm4` and `vm12`) built against engine-v161.0-2's dist with its
+recorded flags and linked into NightMonkey with its hook implementation: NightMonkey's new
+`tests/jit-test/night/error-stack-frames.js` passes in both lanes, as do 40 jit-tests the AOT lane excluded
+(`saved-stacks/`, `errors/capture-stack*.js`, `basic/throw-exception-stack*.js`, ...), and the differential runs
+of the 34 jstests whose uncaught-exception reports differed now match.

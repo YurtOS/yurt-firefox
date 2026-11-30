@@ -50,8 +50,8 @@ scripts/check-queue.sh
 - `scripts/check-queue.sh --fixtures` runs every offline fixture suite in `tests/`
   (`test-fixture.sh`, `test-apply.sh`, `test-export.sh`, `test-classify.sh`, `test-check-queue.sh`,
   `test-verify-migration.sh`, `test-build-engine.sh`, `test-workflows.sh`, `test-package-engine.sh`,
-  `test-package-test-sources.sh`, `test-accept-engine.sh`, `test-release-workflow.sh`,
-  `test-aot-ic-order.sh`).
+  `test-package-test-sources.sh`, `test-accept-engine.sh`, `test-accept-gate.sh`, `test-release-workflow.sh`,
+  `test-aot-ic-order.sh`, `test-hook-table-order.sh`).
 - `scripts/check-queue.sh` fetches the pinned tag fresh, applies the queue and `data/ics`, and
   compares the tree hash with `UPSTREAM`.
 

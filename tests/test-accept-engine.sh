@@ -486,6 +486,77 @@ engine_version_from_upstream() {
   expect_fail 1 "FAIL at build: cannot derive NightMonkey's engine version"
 }
 
+# One lane and one chunk: only that lane runs, with the chunk arguments after
+# --; a chunk is far below the lane's floor and passes; the result file holds
+# the chunk.
+chunked_lane_run() {
+  setup
+  run_accept STUB_AOT_COUNT=3100 -- --package "$D/pkg" --testsrc "$D/testsrc" --toolchain "$D/tc" --sysroot "$D/sysroot" \
+    --nightmonkey "$D/nm" --lane aot --total-chunks 4 --this-chunk 1 --result "$D/result.txt"
+  assert_eq 0 "$RC" "$OUT"
+  assert_eq "ci-suite.sh jit aot -- --total-chunks=4 --this-chunk=1 | NIGHT_FIREFOX_TESTS=$D/testsrc | cwd=$D/nm" \
+    "$(grep '^ci-suite' "$D/calls")" "ci-suite call"
+  called '^snapshot-roundtrip.sh' || { echo "no snapshot in a chunk" >&2; return 1; }
+  assert_eq "lane=aot
+chunk=1
+total_chunks=4
+verified=3100" "$(cat "$D/result.txt")" "result file"
+  # Unchunked, one lane: chunk=1 of 1, the floor applies.
+  setup
+  run_accept -- --package "$D/pkg" --testsrc "$D/testsrc" --toolchain "$D/tc" --sysroot "$D/sysroot" \
+    --nightmonkey "$D/nm" --lane interpreter --result "$D/result.txt"
+  assert_eq 0 "$RC" "$OUT"
+  assert_eq "ci-suite.sh jit interpreter | NIGHT_FIREFOX_TESTS=$D/testsrc | cwd=$D/nm" "$(grep '^ci-suite' "$D/calls")" "ci-suite call"
+  assert_eq "lane=interpreter
+chunk=1
+total_chunks=1
+verified=20000" "$(cat "$D/result.txt")" "result file"
+  setup
+  run_accept STUB_AOT_COUNT=$((AOT_F - 1)) -- --package "$D/pkg" --testsrc "$D/testsrc" --toolchain "$D/tc" --sysroot "$D/sysroot" \
+    --nightmonkey "$D/nm" --lane aot
+  expect_fail 1 "below the floor aot_verified=$AOT_F"
+  # Both lanes, chunked: each lane's chunk, in order.
+  setup
+  run_accept -- --package "$D/pkg" --testsrc "$D/testsrc" --toolchain "$D/tc" --sysroot "$D/sysroot" \
+    --nightmonkey "$D/nm" --total-chunks 2 --this-chunk 2
+  assert_eq 0 "$RC" "$OUT"
+  assert_eq "ci-suite.sh jit aot -- --total-chunks=2 --this-chunk=2 | NIGHT_FIREFOX_TESTS=$D/testsrc | cwd=$D/nm
+ci-suite.sh jit interpreter -- --total-chunks=2 --this-chunk=2 | NIGHT_FIREFOX_TESTS=$D/testsrc | cwd=$D/nm" "$(grep '^ci-suite' "$D/calls")" "calls"
+}
+
+# A chunk that ran no tests fails (the suite's own check refuses it too, and no
+# result is written).
+chunk_with_no_tests_fails() {
+  setup
+  run_accept STUB_AOT_COUNT=0 -- --package "$D/pkg" --testsrc "$D/testsrc" --toolchain "$D/tc" --sysroot "$D/sysroot" \
+    --nightmonkey "$D/nm" --lane aot --total-chunks 4 --this-chunk 4 --result "$D/result.txt"
+  expect_fail 1 "FAIL at jit aot: chunk 4/4 verified 0 tests"
+  [ ! -e "$D/result.txt" ] || { echo "result written for a 0-test chunk" >&2; return 1; }
+  setup
+  run_accept STUB_AOT_RC=1 -- --package "$D/pkg" --testsrc "$D/testsrc" --toolchain "$D/tc" --sysroot "$D/sysroot" \
+    --nightmonkey "$D/nm" --lane aot --total-chunks 4 --this-chunk 4 --result "$D/result.txt"
+  expect_fail 1 "FAIL at jit aot"
+  [ ! -e "$D/result.txt" ] || { echo "result written for a failed chunk" >&2; return 1; }
+}
+
+# The lane and chunk arguments are validated before anything runs.
+chunk_arguments_validated() {
+  local base a
+  setup
+  base=(--package "$D/pkg" --testsrc "$D/testsrc" --toolchain "$D/tc" --sysroot "$D/sysroot" --nightmonkey "$D/nm")
+  for a in "--lane both" "--lane" "--total-chunks 4" "--this-chunk 1" "--total-chunks 4 --this-chunk 5" \
+    "--total-chunks 4 --this-chunk 0" "--total-chunks 0 --this-chunk 1" "--total-chunks x --this-chunk 1" \
+    "--total-chunks 4 --this-chunk 01" "--result $D/r.txt" "--lane aot --result $D/nodir/r.txt" "--lane all --result $D/r.txt"; do
+    # shellcheck disable=SC2086
+    run_accept -- "${base[@]}" $a
+    assert_eq 2 "$RC" "'$a': $OUT"
+    [ ! -s "$D/calls" ] || { echo "'$a' ran something" >&2; return 1; }
+  done
+  run_accept -- "${base[@]}" --lane all --total-chunks 4 --this-chunk 4
+  assert_eq 0 "$RC" "$OUT"
+}
+
+
 run_test "all green runs every step in order" all_green_runs_every_step_in_order
 run_test "configure failure fails" configure_failure_fails
 run_test "build failure fails" build_failure_fails
@@ -500,6 +571,9 @@ run_test "clean runner required when asked" clean_runner_required_when_asked
 run_test "floor file checked" floor_file_checked
 run_test "usage and prerequisites" usage_and_prerequisites
 run_test "missing cmake is a prerequisite" missing_cmake_is_a_prerequisite
+run_test "one lane, one chunk" chunked_lane_run
+run_test "a chunk with no tests fails" chunk_with_no_tests_fails
+run_test "lane and chunk arguments validated" chunk_arguments_validated
 run_test "RUNNER_TEMP defaulted" runner_temp_defaulted
 run_test "inherited overrides cleared" inherited_overrides_cleared
 run_test "stale build dir reconfigured" stale_build_dir_reconfigured

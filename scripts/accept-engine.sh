@@ -2,6 +2,8 @@
 # Accept a packaged engine: build NightMonkey against it and run the gate.
 #   accept-engine.sh --package DIR --testsrc DIR --toolchain DIR --sysroot DIR
 #                    --nightmonkey DIR [--require-clean-runner]
+#                    [--lane aot|interpreter|all] [--total-chunks N --this-chunk K]
+#                    [--result FILE]
 #
 #   --package      the extracted engine archive (holds spidermonkey/)
 #   --testsrc      the extracted test-source bundle(s) (holds js/src/jit-test)
@@ -45,7 +47,7 @@
 #                the lane, so a stale one is never read. Without RUNNER_TEMP (a
 #                developer machine) a temporary one is used.
 #
-# Floors: baseline/jit-floor.txt, lines `aot_verified=N` and
+# Floors (unchunked runs): baseline/jit-floor.txt, lines `aot_verified=N` and
 # `interpreter_verified=N` (each exactly once, N a non-negative integer);
 # blank lines and `#` comments are allowed, anything else is refused.
 # PQ_ROOT overrides the repository root (tests use it).
@@ -60,7 +62,7 @@ ROOT=${PQ_ROOT:-$SELF}
 
 usage() {
   [ $# -eq 0 ] || echo "accept-engine: $*" >&2
-  echo "usage: accept-engine.sh --package DIR --testsrc DIR --toolchain DIR --sysroot DIR --nightmonkey DIR [--require-clean-runner]" >&2
+  echo "usage: accept-engine.sh --package DIR --testsrc DIR --toolchain DIR --sysroot DIR --nightmonkey DIR [--require-clean-runner] [--lane aot|interpreter|all] [--total-chunks N --this-chunk K] [--result FILE]" >&2
   exit 2
 }
 prereq() { echo "accept-engine: $*" >&2; exit 2; }
@@ -80,7 +82,7 @@ for v in $(env | sed -n -E 's/^((NIGHT|SPIDERMONKEY)_[A-Za-z0-9_]*)=.*/\1/p'); d
   [ -z "${!v+set}" ] || prereq "$v is readonly and cannot be cleared"
 done
 
-package= testsrc= toolchain= sysroot= nm= clean=0
+package= testsrc= toolchain= sysroot= nm= clean=0 lane_arg=all total= chunk= result=
 while [ $# -gt 0 ]; do
   case $1 in
     --package | --testsrc | --toolchain | --sysroot | --nightmonkey)
@@ -93,12 +95,32 @@ while [ $# -gt 0 ]; do
         --nightmonkey) nm=$2 ;;
       esac
       shift 2 ;;
+    --lane | --total-chunks | --this-chunk | --result)
+      [ $# -ge 2 ] || usage "$1 needs a value"
+      case $1 in
+        --lane) lane_arg=$2 ;;
+        --total-chunks) total=$2 ;;
+        --this-chunk) chunk=$2 ;;
+        --result) result=$2 ;;
+      esac
+      shift 2 ;;
     --require-clean-runner) clean=1; shift ;;
     *) usage "unknown argument: $1" ;;
   esac
 done
 [ -n "$package" ] && [ -n "$testsrc" ] && [ -n "$toolchain" ] && [ -n "$sysroot" ] && [ -n "$nm" ] ||
   usage "all of --package --testsrc --toolchain --sysroot --nightmonkey are required"
+case $lane_arg in aot | interpreter | all) ;; *) usage "--lane must be aot, interpreter or all, got '$lane_arg'" ;; esac
+if [ -n "$total$chunk" ]; then
+  [ -n "$total" ] && [ -n "$chunk" ] || usage "--total-chunks and --this-chunk go together"
+  case $total in [1-9] | [1-9][0-9]) ;; *) usage "--total-chunks must be an integer from 1 to 99, got '$total'" ;; esac
+  case $chunk in [1-9] | [1-9][0-9]) ;; *) usage "--this-chunk must be an integer from 1 to 99, got '$chunk'" ;; esac
+  [ "$chunk" -le "$total" ] || usage "--this-chunk $chunk is beyond --total-chunks $total"
+fi
+if [ -n "$result" ]; then
+  [ "$lane_arg" != all ] || usage "--result needs one --lane (aot or interpreter)"
+  [ -n "$result" ] && [ -d "$(dirname "$result")" ] || usage "--result: no such directory for $result"
+fi
 
 # absdir <dir>: the directory, absolute, or a prerequisite failure.
 absdir() {
@@ -124,26 +146,10 @@ command -v cmake >/dev/null 2>&1 || prereq "cmake not found"
 # Floors.
 floor_file=$ROOT/baseline/jit-floor.txt
 [ -f "$floor_file" ] || prereq "baseline/jit-floor.txt: missing ($floor_file)"
-aot_floor= interpreter_floor= n=0
-while IFS= read -r line || [ -n "$line" ]; do
-  n=$((n + 1))
-  trimmed=$(printf '%s' "$line" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')
-  case $trimmed in '' | '#'*) continue ;; esac
-  case $trimmed in *=*) ;; *) prereq "baseline/jit-floor.txt: line $n: not key=value: $line" ;; esac
-  key=${trimmed%%=*} value=${trimmed#*=}
-  case $value in '' | *[!0-9]*) prereq "baseline/jit-floor.txt: line $n: $key must be a non-negative integer, got '$value'" ;; esac
-  case $key in
-    aot_verified)
-      [ -z "$aot_floor" ] || prereq "baseline/jit-floor.txt: line $n: duplicate key $key"
-      aot_floor=$value ;;
-    interpreter_verified)
-      [ -z "$interpreter_floor" ] || prereq "baseline/jit-floor.txt: line $n: duplicate key $key"
-      interpreter_floor=$value ;;
-    *) prereq "baseline/jit-floor.txt: line $n: unknown key $key" ;;
-  esac
-done <"$floor_file"
-[ -n "$aot_floor" ] || prereq "baseline/jit-floor.txt: aot_verified is not set"
-[ -n "$interpreter_floor" ] || prereq "baseline/jit-floor.txt: interpreter_verified is not set"
+# shellcheck source=lib/jit-floor.sh
+. "$SELF/scripts/lib/jit-floor.sh"
+aot_floor= interpreter_floor=
+jit_floor_read "$floor_file"
 
 if [ "$clean" -eq 1 ]; then
   mozbuild=${HOME:?HOME must be set}/.mozbuild
@@ -221,14 +227,17 @@ cache=$RUNNER_TEMP/nightmonkey-wjr-cache
 rm -rf "$cache"
 mkdir -p "$cache"
 
+if [ "$lane_arg" = all ]; then lanes="aot interpreter"; else lanes=$lane_arg; fi
+chunk_args=()
+[ -z "$total" ] || chunk_args=(-- "--total-chunks=$total" "--this-chunk=$chunk")
 summary=
-for lane in aot interpreter; do
+for lane in $lanes; do
   if [ "$lane" = aot ]; then floor=$aot_floor; else floor=$interpreter_floor; fi
   log=$logs/jit-$lane.log
   rm -f "$log"
-  step "jit $lane: scripts/ci-suite.sh jit $lane (NIGHT_FIREFOX_TESTS=$testsrc)"
+  step "jit $lane: scripts/ci-suite.sh jit $lane${chunk_args[*]:+ ${chunk_args[*]}} (NIGHT_FIREFOX_TESTS=$testsrc)"
   rc=0
-  (cd "$nm" && NIGHT_FIREFOX_TESTS=$testsrc NIGHT_CACHE_DIR=$cache scripts/ci-suite.sh jit "$lane") || rc=$?
+  (cd "$nm" && NIGHT_FIREFOX_TESTS=$testsrc NIGHT_CACHE_DIR=$cache scripts/ci-suite.sh jit "$lane" ${chunk_args[@]+"${chunk_args[@]}"}) || rc=$?
   [ "$rc" -eq 0 ] || fail "jit $lane" "scripts/ci-suite.sh jit $lane exited $rc"
   [ -f "$log" ] || fail "jit $lane" "no lane log $log"
   # A log is text: a NUL byte makes grep treat it as binary (BSD grep then
@@ -245,13 +254,19 @@ for lane in aot interpreter; do
   esac
   verified=$(printf '%s\n' "$matches" | sed 's/^night: jit: \([0-9]*\) .*/\1/')
   case $verified in '' | *[!0-9]*) fail "jit $lane" "verified count '$verified' is not a number" ;; esac
-  # Integer compare without overflow worries: strip leading zeros, compare
-  # length, then lexically.
-  v=$(echo "$verified" | sed 's/^0*//') f=$(echo "$floor" | sed 's/^0*//')
-  if [ "${#v}" -lt "${#f}" ] || { [ "${#v}" -eq "${#f}" ] && [[ $v < $f ]]; }; then
-    fail "jit $lane" "$verified verified is below the floor ${lane}_verified=$floor"
+  if [ -n "$total" ]; then
+    # A chunk is only a slice: the floor applies to the sum (accept-gate.sh).
+    # A chunk that ran no tests is a failure, not a pass.
+    jit_ge "$verified" 1 || fail "jit $lane" "chunk $chunk/$total verified 0 tests"
+    summary="$summary $lane chunk $chunk/$total: $verified verified;"
+    step "jit $lane: chunk $chunk/$total: $verified verified"
+  else
+    jit_ge "$verified" "$floor" || fail "jit $lane" "$verified verified is below the floor ${lane}_verified=$floor"
+    summary="$summary $lane: $verified verified (floor $floor);"
+    step "jit $lane: $verified verified (floor $floor)"
   fi
-  summary="$summary $lane: $verified verified (floor $floor);"
-  step "jit $lane: $verified verified (floor $floor)"
+  if [ -n "$result" ]; then
+    printf 'lane=%s\nchunk=%s\ntotal_chunks=%s\nverified=%s\n' "$lane" "${chunk:-1}" "${total:-1}" "$verified" >"$result"
+  fi
 done
 echo "accept-engine: accepted:$summary snapshot round-trip passed"

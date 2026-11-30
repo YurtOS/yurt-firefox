@@ -68,12 +68,14 @@ t_triggers() {
   printf '%s\n' "$block" | grep -Eq '^        required: true$' || { echo "dispatch tag input is not required" >&2; return 1; }
 }
 
-# check-tag -> build -> accept -> publish.
+# check-tag -> build -> accept (8 chunk jobs) -> accept-gate -> finalize -> publish.
 t_needs_chain() {
   local j
   j=$(job build); grep -qx '    needs: check-tag' "$j" || { echo "build does not need check-tag" >&2; return 1; }
   j=$(job accept); grep -qx '    needs: \[check-tag, build\]' "$j" || { echo "accept does not need [check-tag, build]" >&2; return 1; }
-  j=$(job publish); grep -qx '    needs: \[check-tag, accept\]' "$j" || { echo "publish does not need [check-tag, accept]" >&2; return 1; }
+  j=$(job accept-gate); grep -qx '    needs: \[check-tag, accept\]' "$j" || { echo "accept-gate does not need [check-tag, accept]" >&2; return 1; }
+  j=$(job finalize); grep -qx '    needs: \[check-tag, build, accept-gate\]' "$j" || { echo "finalize does not need [check-tag, build, accept-gate]" >&2; return 1; }
+  j=$(job publish); grep -qx '    needs: \[check-tag, accept-gate, finalize\]' "$j" || { echo "publish does not need [check-tag, accept-gate, finalize]" >&2; return 1; }
   [ -z "$(cat "$(job check-tag)" | grep -E '^    needs:' || true)" ] || { echo "check-tag needs something" >&2; return 1; }
 }
 
@@ -110,7 +112,7 @@ t_publish_job() {
   j=$(job publish)
   assert_eq "    permissions:
       contents: write" "$(grep -A1 -E '^    permissions:' "$j")" "publish permissions"
-  for other in check-tag accept; do
+  for other in check-tag accept accept-gate finalize; do
     ! grep -Eq '^    permissions:' "$(job "$other")" || { echo "$other has job permissions" >&2; return 1; }
   done
   ! body "$F" | grep -q 'secrets\.' || { echo "release.yml uses secrets" >&2; return 1; }
@@ -124,32 +126,113 @@ t_publish_job() {
   [ -n "$n_tag" ] && [ -n "$n_main" ] && [ -n "$n_dl" ] && [ -n "$n_verify" ] && [ -n "$n_pub" ] &&
     [ "$n_tag" -lt "$n_main" ] && [ "$n_main" -lt "$n_dl" ] && [ "$n_dl" -lt "$n_verify" ] && [ "$n_verify" -lt "$n_pub" ] ||
     { echo "publish steps are not tag-commit < main < download < verify < publish" >&2; return 1; }
-  step "$(job accept)" 'Finalize the release manifest' | grep -qx '          ENGINE_SHA256: ${{ steps.prepare.outputs.engine_sha256 }}' ||
-    { echo "finalize does not take prepare's engine digest" >&2; return 1; }
-  grep -qx '          MANIFEST_SHA256: ${{ needs.accept.outputs.manifest-sha256 }}' "$j" ||
-    { echo "publish does not take the manifest digest from accept's outputs" >&2; return 1; }
-  grep -qx '      manifest-sha256: ${{ steps.finalize.outputs.manifest_sha256 }}' "$(job accept)" ||
-    { echo "accept does not output the final manifest digest" >&2; return 1; }
+  step "$(job finalize)" 'Finalize the release manifest' | grep -qx '          ENGINE_SHA256: ${{ needs.accept-gate.outputs.engine-sha256 }}' ||
+    { echo "finalize does not take the gate's verified engine digest" >&2; return 1; }
+  grep -qx '          MANIFEST_SHA256: ${{ needs.finalize.outputs.manifest-sha256 }}' "$j" ||
+    { echo "publish does not take the manifest digest from finalize's outputs" >&2; return 1; }
+  grep -qx '      manifest-sha256: ${{ steps.finalize.outputs.manifest_sha256 }}' "$(job finalize)" ||
+    { echo "finalize does not output the final manifest digest" >&2; return 1; }
+  grep -qx '      engine-sha256: ${{ steps.gate.outputs.engine_sha256 }}' "$(job accept-gate)" ||
+    { echo "accept-gate does not output the verified engine digest" >&2; return 1; }
 }
 
-# accept: a fresh runner with no ~/.mozbuild cache; the pinned wasmtime of
-# engine.yml; the package from the build; accept-engine.sh with
-# --require-clean-runner.
+# accept (one job per lane and chunk): a fresh runner with no ~/.mozbuild
+# cache; the pinned wasmtime of engine.yml; the package from the build;
+# accept-engine.sh with --require-clean-runner, one lane, one chunk.
 t_accept_job() {
-  local j eng_sha
+  local j eng_sha run
   j=$(job accept)
   ! grep -Eq 'actions/cache(/restore|/save)?@' "$j" || { echo "accept touches the actions cache" >&2; return 1; }
   ! grep -q 'mozbuild' "$j" || { echo "accept mentions ~/.mozbuild" >&2; return 1; }
   eng_sha=$(body "$WF/engine.yml" | sed -n 's/^  WASMTIME_SHA256: //p')
   [ -n "$eng_sha" ] && grep -qx "      WASMTIME_SHA256: $eng_sha" "$j" || { echo "accept's wasmtime digest is not engine.yml's" >&2; return 1; }
   grep -qx '          name: ${{ needs.build.outputs.package-artifact }}' "$j" || { echo "accept does not download the build's package" >&2; return 1; }
-  step_run "$j" "Accept the engine" | grep -q -- '--require-clean-runner' || { echo "accept-engine.sh without --require-clean-runner" >&2; return 1; }
+  run=$(step_run "$j" "Accept the engine chunk")
+  printf '%s\n' "$run" | grep -q -- '--require-clean-runner' || { echo "accept-engine.sh without --require-clean-runner" >&2; return 1; }
+  printf '%s\n' "$run" | grep -q -- '--lane "$LANE" --total-chunks "$CHUNKS" --this-chunk "$CHUNK"' ||
+    { echo "accept-engine.sh is not given its lane and chunk" >&2; return 1; }
   grep -Eq '^    timeout-minutes: [0-9]+$' "$j" || { echo "accept has no timeout" >&2; return 1; }
-  [ "$(sed -n 's/^    timeout-minutes: //p' "$j")" -ge 180 ] || { echo "accept timeout below 180 minutes" >&2; return 1; }
+  # One chunk of one lane: ci-suite.sh caps it at 60 minutes, after the build.
+  [ "$(sed -n 's/^    timeout-minutes: //p' "$j")" -ge 90 ] || { echo "accept timeout below 90 minutes" >&2; return 1; }
+  ! grep -q 'name: release-set' "$j" || { echo "a chunk job uploads the release set" >&2; return 1; }
+}
+
+# The matrix lists, per lane, chunks 1..N with `chunks: N` (the lanes differ:
+# ACCEPT_CHUNKS_AOT and ACCEPT_CHUNKS_INTERPRETER), none cancelling another;
+# the gate is told the same two counts.
+t_accept_matrix() {
+  local j lane n want got i
+  j=$(job accept)
+  grep -qx '      fail-fast: false' "$j" || { echo "accept matrix cancels on failure" >&2; return 1; }
+  want=
+  for lane in aot interpreter; do
+    n=$(body "$F" | sed -n "s/^  ACCEPT_CHUNKS_$(printf '%s' "$lane" | tr a-z A-Z): //p")
+    [[ $n =~ ^[1-9][0-9]?$ ]] || { echo "no ACCEPT_CHUNKS_$lane" >&2; return 1; }
+    for ((i = 1; i <= n; i++)); do want="$want          - { lane: $lane, chunk: $i, chunks: $n }
+"; done
+  done
+  got=$(grep -E '^          - \{ lane: ' "$j"; echo)
+  assert_eq "${want%
+}" "${got%
+}" "matrix entries follow the per-lane ACCEPT_CHUNKS_*"
+  ! grep -Eq '^        (lane|chunk): ' "$j" || { echo "accept matrix is a cross product again" >&2; return 1; }
+  grep -qx '      CHUNKS: ${{ matrix.chunks }}' "$j" || { echo "the job does not take its lane's chunk count from the matrix" >&2; return 1; }
+  step_run "$(job accept-gate)" 'Gate the acceptance' | grep -q -- '--aot-chunks "$ACCEPT_CHUNKS_AOT" --interpreter-chunks "$ACCEPT_CHUNKS_INTERPRETER"' ||
+    { echo "the gate is not given both lanes' chunk counts" >&2; return 1; }
+  # The result artifact name has the lane and chunk, and the gate reads this attempt's.
+  step "$j" 'Upload the chunk result' | grep -qx '          name: accept-result-${{ github.run_attempt }}-${{ matrix.lane }}-${{ matrix.chunk }}' ||
+    { echo "chunk result artifact name" >&2; return 1; }
+  step "$(job accept-gate)" 'Download the chunk results' | grep -qxF '          pattern: accept-result-${{ github.run_attempt }}-*' ||
+    { echo "gate does not read this attempt's results" >&2; return 1; }
+}
+
+# The chunk result carries the lane, chunk and count accept-engine wrote, the
+# pin and prepare's engine digest.
+t_chunk_result() {
+  local d
+  d=$(mktemp -d "$BASE/res.XXXXXX")
+  printf 'lane=aot\nchunk=2\ntotal_chunks=4\nverified=3000\n' >"$d/accept-chunk.txt"
+  exec_step "$(job accept)" 'Write the chunk result' "$d" RUNNER_TEMP="$d" PIN=aa ENGINE_SHA256=bb >/dev/null
+  assert_eq 'lane=aot
+chunk=2
+total_chunks=4
+verified=3000
+pin=aa
+engine_sha256=bb' "$(cat "$d/accept-result/result.txt")" "result file"
+  # No accept-engine result: the step fails.
+  rm -rf "$d/accept-chunk.txt" "$d/accept-result"
+  ! exec_step "$(job accept)" 'Write the chunk result' "$d" RUNNER_TEMP="$d" PIN=aa ENGINE_SHA256=bb >/dev/null 2>&1 ||
+    { echo "a missing chunk result passes" >&2; return 1; }
+}
+
+# The gate runs after a failed chunk (to fail visibly), fails unless the whole
+# matrix succeeded, and finalize and publish wait for it.
+t_gate_job() {
+  local j d
+  j=$(job accept-gate)
+  grep -qx '    if: ${{ !cancelled() }}' "$j" || { echo "accept-gate does not run after a failed chunk" >&2; return 1; }
+  d=$(mktemp -d "$BASE/gate.XXXXXX")
+  for r in failure cancelled skipped ''; do
+    ! exec_step "$j" 'Require every chunk job to have succeeded' "$d" ACCEPT_RESULT="$r" >/dev/null 2>&1 ||
+      { echo "gate passes accept result '$r'" >&2; return 1; }
+  done
+  exec_step "$j" 'Require every chunk job to have succeeded' "$d" ACCEPT_RESULT=success >/dev/null ||
+    { echo "gate fails a successful matrix" >&2; return 1; }
+  ! grep -q 'continue-on-error' "$(job accept)" || { echo "a chunk job tolerates failure" >&2; return 1; }
+}
+
+# finalize prepares the same set again and holds it to the digest the gate
+# verified; it uploads release-set-<attempt>.
+t_finalize_job() {
+  local j
+  j=$(job finalize)
+  ! grep -Eq 'actions/cache(/restore|/save)?@' "$j" || { echo "finalize touches the actions cache" >&2; return 1; }
+  grep -qx '          name: ${{ needs.build.outputs.package-artifact }}' "$j" || { echo "finalize does not download the build's package" >&2; return 1; }
+  grep -Eq '^    timeout-minutes: [0-9]+$' "$j" || { echo "finalize has no timeout" >&2; return 1; }
   step "$j" 'Upload the release set' | grep -qx '          name: release-set-${{ github.run_attempt }}' ||
-    { echo "accept does not upload release-set-<attempt>" >&2; return 1; }
+    { echo "finalize does not upload release-set-<attempt>" >&2; return 1; }
   grep -qx '      release-set-artifact: release-set-${{ github.run_attempt }}' "$j" ||
-    { echo "accept does not output the release-set artifact name" >&2; return 1; }
+    { echo "finalize does not output the release-set artifact name" >&2; return 1; }
   step "$j" 'Upload the release set' | grep -qx '          if-no-files-found: error' || { echo "release-set upload tolerates no files" >&2; return 1; }
   # The archives are zstd already.
   step "$j" 'Upload the release set' | grep -qx '          compression-level: 0' || { echo "release-set upload recompresses" >&2; return 1; }
@@ -161,8 +244,10 @@ t_accept_job() {
 t_artifact_names() {
   step "$(job accept)" 'Download the engine package' | grep -qx '          name: ${{ needs.build.outputs.package-artifact }}' ||
     { echo "accept does not download the build's named package" >&2; return 1; }
-  step "$(job publish)" 'Download the release set' | grep -qx '          name: ${{ needs.accept.outputs.release-set-artifact }}' ||
-    { echo "publish does not download accept's named release set" >&2; return 1; }
+  step "$(job finalize)" 'Download the engine package' | grep -qx '          name: ${{ needs.build.outputs.package-artifact }}' ||
+    { echo "finalize does not download the build's named package" >&2; return 1; }
+  step "$(job publish)" 'Download the release set' | grep -qx '          name: ${{ needs.finalize.outputs.release-set-artifact }}' ||
+    { echo "publish does not download finalize's named release set" >&2; return 1; }
   local n
   n=$(body "$F" | grep -cE '^[[:space:]]+name: (engine-package|release-set)$' || true)
   assert_eq 0 "$n" "fixed artifact names"
@@ -247,12 +332,12 @@ t_requires_file() {
 # --- workflow steps, executed against stub scripts ---------------------------
 
 # stub_scripts <dir>: scripts/{release-check,require-ref-on-main,release-set,
-# release-publish,accept-engine}.sh that record "<name> <args>" to $CALLS
+# release-publish,accept-engine,accept-gate}.sh that record "<name> <args>" to $CALLS
 # and exit $STUB_RC (default 0).
 stub_scripts() {
   local s
   mkdir -p "$1/scripts"
-  for s in release-check require-ref-on-main release-set release-publish accept-engine; do
+  for s in release-check require-ref-on-main release-set release-publish accept-engine accept-gate; do
     printf '#!/bin/sh\necho "%s $*" >>"$CALLS"\nexit "${STUB_RC:-0}"\n' "$s" >"$1/scripts/$s.sh"
     chmod +x "$1/scripts/$s.sh"
   done
@@ -280,10 +365,13 @@ t_steps() {
   run_step check-tag 'Require RELEASE_REQUIRES_NIGHTMONKEY in NIGHTMONKEY_PIN' 'release-check nightmonkey nightmonkey-history'
   run_step accept 'Prepare the release set' \
     'release-set prepare --package-out /rt/package-out --version 147.0.4 --revision 1 --work /rt/release' VERSION=147.0.4 REVISION=1
-  run_step accept 'Accept the engine' \
-    'accept-engine --package /rt/release/package --testsrc /rt/release/testsrc --toolchain /tc --sysroot /sr --nightmonkey nightmonkey --require-clean-runner' \
-    TOOLCHAIN_ROOT=/tc SYSROOT=/sr
-  run_step accept 'Finalize the release manifest' 'release-set finalize --work /rt/release --tag engine-v147.0.4-1 --engine-sha256 ee' \
+  run_step accept 'Accept the engine chunk' \
+    'accept-engine --package /rt/release/package --testsrc /rt/release/testsrc --toolchain /tc --sysroot /sr --nightmonkey nightmonkey --require-clean-runner --lane aot --total-chunks 6 --this-chunk 3 --result /rt/accept-chunk.txt' \
+    TOOLCHAIN_ROOT=/tc SYSROOT=/sr LANE=aot CHUNKS=6 CHUNK=3
+  run_step accept-gate 'Gate the acceptance' 'accept-gate --results /rt/accept-results --pin aa --aot-chunks 6 --interpreter-chunks 2' PIN=aa ACCEPT_CHUNKS_AOT=6 ACCEPT_CHUNKS_INTERPRETER=2
+  run_step finalize 'Prepare the release set' \
+    'release-set prepare --package-out /rt/package-out --version 147.0.4 --revision 1 --work /rt/release' VERSION=147.0.4 REVISION=1
+  run_step finalize 'Finalize the release manifest' 'release-set finalize --work /rt/release --tag engine-v147.0.4-1 --engine-sha256 ee' \
     TAG=engine-v147.0.4-1 ENGINE_SHA256=ee
   run_step publish 'Require the tag to still name this commit' 'release-check tag-commit engine-v147.0.4-1 abc123' TAG=engine-v147.0.4-1
   run_step publish "Require the tag's commit on main" 'require-ref-on-main abc123'
@@ -298,20 +386,23 @@ t_steps() {
   assert_eq engine-v147.0.4-2 "$(gh_eval "$env" '{"event_name":"workflow_dispatch","ref_name":"main"}' '{"tag":"engine-v147.0.4-2"}')" "TAG on dispatch"
 }
 
-# The NightMonkey pin read by accept is validated (40-hex) before use.
+# The NightMonkey pin read by accept and by the gate is validated (40-hex)
+# before use.
 t_accept_pin() {
-  local d good=0123456789abcdef0123456789abcdef01234567 pin rc
+  local d good=0123456789abcdef0123456789abcdef01234567 pin rc jb
+  for jb in accept accept-gate; do
   d=$(mktemp -d "$BASE/pin.XXXXXX")
   printf '%s\n' "$good" >"$d/NIGHTMONKEY_PIN"
   : >"$d/out"
-  exec_step "$(job accept)" 'Read NIGHTMONKEY_PIN' "$d" GITHUB_OUTPUT="$d/out" >/dev/null 2>&1 || { echo "valid pin rejected" >&2; return 1; }
+  exec_step "$(job "$jb")" 'Read NIGHTMONKEY_PIN' "$d" GITHUB_OUTPUT="$d/out" >/dev/null 2>&1 || { echo "valid pin rejected" >&2; return 1; }
   grep -qx "sha=$good" "$d/out" || { echo "no sha= output" >&2; return 1; }
   for pin in main '' "${good%?}" "$good x"; do
     printf '%s\n' "$pin" >"$d/NIGHTMONKEY_PIN"
     : >"$d/out"
     rc=0
-    exec_step "$(job accept)" 'Read NIGHTMONKEY_PIN' "$d" GITHUB_OUTPUT="$d/out" >/dev/null 2>&1 || rc=$?
+    exec_step "$(job "$jb")" 'Read NIGHTMONKEY_PIN' "$d" GITHUB_OUTPUT="$d/out" >/dev/null 2>&1 || rc=$?
     [ "$rc" -ne 0 ] && ! grep -q '^sha=' "$d/out" || { echo "pin '$pin' accepted" >&2; return 1; }
+  done
   done
 }
 
@@ -1111,6 +1202,10 @@ run_test "release.yml: build is the engine.yml call with package: true" t_build_
 run_test "release.yml: publish only for a tag push" t_publish_condition
 run_test "release.yml: publish is the only writer, re-checks and verifies" t_publish_job
 run_test "release.yml: accept on a clean runner" t_accept_job
+run_test "release.yml: accept matrix is lane x chunk" t_accept_matrix
+run_test "release.yml: the chunk result" t_chunk_result
+run_test "release.yml: accept-gate needs the whole matrix" t_gate_job
+run_test "release.yml: finalize" t_finalize_job
 run_test "release.yml: own concurrency group, never cancelled" t_concurrency
 run_test "release.yml: downloads are named by their uploader's output" t_artifact_names
 run_test "release.yml: no expression in a run: script" t_no_expressions_in_run

@@ -1,6 +1,8 @@
 # jit-test floors for scripts/accept-engine.sh: each lane's "night: jit: N
 # passing execution results verified" count (passed minus skipped, printed by
-# NightMonkey's scripts/check-test-log.py) must be >= its floor. A queue PR
+# NightMonkey's scripts/check-test-log.py) must be >= its floor. A release runs
+# each lane in 4 chunks (release.yml) and scripts/accept-gate.sh checks the
+# sum of a lane's chunks against its floor. A queue PR
 # that legitimately changes the counts updates this file. The counts depend on
 # both the Firefox version of the test-source bundle (which tests exist) and
 # NIGHTMONKEY_PIN (which of them NightMonkey runs and excludes), so a Firefox
