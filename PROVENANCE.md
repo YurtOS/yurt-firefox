@@ -316,8 +316,9 @@ comment line of those two generated headers, which are included only by `js/src/
 The last full gate (run 46264192878, all four shards, at `74b7ffe`) ran tree `5efd2cc8`, before 0018; that
 the result holds for `d1ff6f9c` is an inference from the comment-only change, not a gate result for it.
 This change's own PR runs the gate's `JIT_SUBSET` on `d1ff6f9c`. PR CI does not run the packaging
-step (only `release.yml` calls `engine.yml` with `package: true`; #53 proposes running it on every
-engine build), so the next release dry run is the check for 0018.
+step (only `release.yml` calls `engine.yml` with `package: true`), so the next release dry run is the
+check for 0018. Since #53 every engine build that does not package also runs `package-engine.sh` on its
+dist (`engine.yml`, "Check the package contract"), so a leak like this one now fails the pull request.
 
 An alternative owner was considered: leaving `shell/` out of 0009's `export_private_headers.py` objdir
 walk, since NightMonkey includes only the source headers `shell/jsoptparse.h` and `shell/jsshell.h`.

@@ -327,5 +327,8 @@ pc_firefox_version() {
   esac
   local v=${1#FIREFOX_}
   v=${v%_RELEASE}
-  echo "${v//_/.}"
+  v=${v//_/.}
+  [[ $v =~ ^[0-9]+(\.[0-9]+)+$ ]] ||
+    { echo "package-contract: UPSTREAM tag $1 has no dotted-number version ($v)" >&2; return 1; }
+  echo "$v"
 }

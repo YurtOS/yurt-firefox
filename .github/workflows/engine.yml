@@ -16,7 +16,8 @@ on:
   workflow_dispatch:
   # release.yml builds through this job (one wasmtime pin, cache logic and
   # smoke test) with package: true; it then also packages the engine and the
-  # test sources and uploads them as the engine-package artifact.
+  # test sources and uploads them as the engine-package artifact. Every other
+  # run checks the package contract on what it built (no archive is kept).
   workflow_call:
     inputs:
       package:
