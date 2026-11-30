@@ -26,6 +26,7 @@ The queue ([`patches/`](patches/)) adds:
 - external-compiler hooks (`--enable-external-compiler-hooks`) that a
   compilation tier outside the engine plugs into;
 - build fixes for the WASI target and for `wasm32-yurt-linux-musl` (Yurt);
+- GC memory mapped with `mmap` on Yurt instead of `posix_memalign`;
 - jit-test harness fixes.
 
 [`PROVENANCE.md`](PROVENANCE.md) records where each patch came from, and
