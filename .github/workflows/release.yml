@@ -9,18 +9,22 @@ name: release
 #              (the NightMonkey that can consume packages) on NightMonkey's yurt
 #   build      engine.yml with package: true (one wasmtime pin, cache logic and
 #              smoke test); uploads the engine-package artifact
-#   accept     a matrix of 8 jobs, lane (aot, interpreter) x chunk (1..4), each
+#   accept     a matrix of ACCEPT_CHUNKS_AOT + ACCEPT_CHUNKS_INTERPRETER jobs
+#              (lane aot x chunk 1..ACCEPT_CHUNKS_AOT, lane interpreter x chunk
+#              1..ACCEPT_CHUNKS_INTERPRETER; the aot lane's tests take about
+#              six times as long, so it has more chunks), each
 #              on a fresh runner without ~/.mozbuild: re-checks the package,
 #              mirrors the toolchains verbatim from the URLs recorded at build
 #              time (digest-checked), builds NightMonkey at NIGHTMONKEY_PIN
 #              against the package and runs the snapshot round-trip and its
 #              chunk of its lane's jit-tests (scripts/accept-engine.sh
-#              --require-clean-runner --lane L --total-chunks 4 --this-chunk K),
+#              --require-clean-runner --lane L --total-chunks <the lane's count> --this-chunk K),
 #              then uploads a result (lane, chunk, verified count, pin, engine
 #              digest) and its logs
-#   accept-gate  fails unless all 8 chunk jobs succeeded and left exactly one
-#              result each, all for this commit's NIGHTMONKEY_PIN and one
-#              engine digest, and each lane's chunks sum to at least its floor
+#   accept-gate  fails unless every chunk job succeeded and left exactly one
+#              result each (every chunk of each lane), all for this commit's
+#              NIGHTMONKEY_PIN and one engine digest, and each lane's chunks
+#              sum to at least its floor
 #              (scripts/accept-gate.sh)
 #   finalize   after the gate: prepares the same release set again from the
 #              build's package, refuses it unless the engine archive has the
@@ -59,8 +63,14 @@ defaults:
 
 env:
   # Chunks per lane of the acceptance matrix; the accept job's matrix lists
-  # 1..ACCEPT_CHUNKS (tests/test-release-workflow.sh keeps them equal).
-  ACCEPT_CHUNKS: 4
+  # 1..N for each lane and its `chunks` is that lane's N
+  # (tests/test-release-workflow.sh keeps them equal). Every chunk job builds
+  # NightMonkey (about 6 to 9 minutes) before its tests, so a lane gets more
+  # chunks only while its tests, not that build, set the job's length: the aot
+  # lane's chunk took ~9 minutes of tests at 4 chunks, the interpreter lane's
+  # ~1.4.
+  ACCEPT_CHUNKS_AOT: 6
+  ACCEPT_CHUNKS_INTERPRETER: 2
 
 jobs:
   check-tag:
@@ -118,11 +128,19 @@ jobs:
       # Every chunk reports; the gate decides.
       fail-fast: false
       matrix:
-        lane: [aot, interpreter]
-        chunk: [1, 2, 3, 4]
+        include:
+          - { lane: aot, chunk: 1, chunks: 6 }
+          - { lane: aot, chunk: 2, chunks: 6 }
+          - { lane: aot, chunk: 3, chunks: 6 }
+          - { lane: aot, chunk: 4, chunks: 6 }
+          - { lane: aot, chunk: 5, chunks: 6 }
+          - { lane: aot, chunk: 6, chunks: 6 }
+          - { lane: interpreter, chunk: 1, chunks: 2 }
+          - { lane: interpreter, chunk: 2, chunks: 2 }
     env:
       LANE: ${{ matrix.lane }}
       CHUNK: ${{ matrix.chunk }}
+      CHUNKS: ${{ matrix.chunks }}
       # engine.yml's pin (tests/test-release-workflow.sh keeps them equal).
       WASMTIME_VERSION: v50.0.0
       WASMTIME_SHA256: 77c19ee0437991f9ac7837b9c269d9c7076744f85dad263fea5214cc2723c7ff
@@ -137,9 +155,13 @@ jobs:
       - name: Prepare logs
         run: mkdir -p "$RUNNER_TEMP/nightmonkey-logs"
 
+      # Deleted in parallel (the Android SDK's many small files took ~100 s
+      # one after another).
       - name: Free disk space
         run: |
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          printf '%s\0' /usr/share/dotnet /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/lib/android/sdk/* /usr/local/lib/android/* |
+            xargs -0 -n 1 -P 8 sudo rm -rf
+          sudo rm -rf /usr/local/lib/android
           df -h /
 
       - name: Build prerequisites
@@ -199,7 +221,7 @@ jobs:
         env:
           TOOLCHAIN_ROOT: ${{ steps.prepare.outputs.toolchain_root }}
           SYSROOT: ${{ steps.prepare.outputs.sysroot }}
-        run: scripts/accept-engine.sh --package "$RUNNER_TEMP/release/package" --testsrc "$RUNNER_TEMP/release/testsrc" --toolchain "$TOOLCHAIN_ROOT" --sysroot "$SYSROOT" --nightmonkey nightmonkey --require-clean-runner --lane "$LANE" --total-chunks "$ACCEPT_CHUNKS" --this-chunk "$CHUNK" --result "$RUNNER_TEMP/accept-chunk.txt"
+        run: scripts/accept-engine.sh --package "$RUNNER_TEMP/release/package" --testsrc "$RUNNER_TEMP/release/testsrc" --toolchain "$TOOLCHAIN_ROOT" --sysroot "$SYSROOT" --nightmonkey nightmonkey --require-clean-runner --lane "$LANE" --total-chunks "$CHUNKS" --this-chunk "$CHUNK" --result "$RUNNER_TEMP/accept-chunk.txt"
 
       # The engine digest is prepare's step output, not a file in the work dir.
       - name: Write the chunk result
@@ -274,7 +296,7 @@ jobs:
         id: gate
         env:
           PIN: ${{ steps.pin.outputs.sha }}
-        run: scripts/accept-gate.sh --results "$RUNNER_TEMP/accept-results" --pin "$PIN" --total-chunks "$ACCEPT_CHUNKS"
+        run: scripts/accept-gate.sh --results "$RUNNER_TEMP/accept-results" --pin "$PIN" --aot-chunks "$ACCEPT_CHUNKS_AOT" --interpreter-chunks "$ACCEPT_CHUNKS_INTERPRETER"
 
   finalize:
     needs: [check-tag, build, accept-gate]
