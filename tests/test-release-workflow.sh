@@ -525,13 +525,23 @@ t_check_version() {
   # The version is the one check_tag compares a tag to.
   run_check tag "engine-v$UV-1"; assert_eq 0 "$RC" "$OUT"
   run_check version extra; assert_eq 2 "$RC" "extra argument: $OUT"
-  # A pin that is not a Firefox release tag has no version.
-  local d
+  # A pin that is not a Firefox release tag, or whose version is not dotted
+  # numbers (a beta, doubled or empty components), has no version.
+  local d t
   d=$(mktemp -d "$BASE/ver.XXXXXX")
-  printf 'url=https://h.test/r\ntag=NOT_A_RELEASE\ncommit=%s\ntree=%s\n' \
+  for t in NOT_A_RELEASE FIREFOX_161__0_RELEASE FIREFOX__RELEASE FIREFOX_161_RELEASE FIREFOX_160_0b1_RELEASE \
+    FIREFOX_161_0__RELEASE FIREFOX_161_0_RELEASE_X; do
+    printf 'url=https://h.test/r\ntag=%s\ncommit=%s\ntree=%s\n' "$t" \
+      0123456789abcdef0123456789abcdef01234567 0123456789abcdef0123456789abcdef01234567 >"$d/UPSTREAM"
+    CHECK_ROOT=$d run_check version
+    assert_eq 1 "$RC" "tag $t: $OUT"
+  done
+  # A valid one next to them is read.
+  printf 'url=https://h.test/r\ntag=FIREFOX_147_0_4_RELEASE\ncommit=%s\ntree=%s\n' \
     0123456789abcdef0123456789abcdef01234567 0123456789abcdef0123456789abcdef01234567 >"$d/UPSTREAM"
   CHECK_ROOT=$d run_check version
-  assert_eq 1 "$RC" "bad tag: $OUT"
+  assert_eq 0 "$RC" "$OUT"
+  assert_eq 147.0.4 "$OUT" "version"
 }
 
 # nm_fixture: a NightMonkey-like repo: A (required) -> B (pin) -> C (yurt tip),
