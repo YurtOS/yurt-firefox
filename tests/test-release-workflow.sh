@@ -149,7 +149,7 @@ t_accept_job() {
   grep -qx '          name: ${{ needs.build.outputs.package-artifact }}' "$j" || { echo "accept does not download the build's package" >&2; return 1; }
   run=$(step_run "$j" "Accept the engine chunk")
   printf '%s\n' "$run" | grep -q -- '--require-clean-runner' || { echo "accept-engine.sh without --require-clean-runner" >&2; return 1; }
-  printf '%s\n' "$run" | grep -q -- '--lane "$LANE" --total-chunks "$ACCEPT_CHUNKS" --this-chunk "$CHUNK"' ||
+  printf '%s\n' "$run" | grep -q -- '--lane "$LANE" --total-chunks "$CHUNKS" --this-chunk "$CHUNK"' ||
     { echo "accept-engine.sh is not given its lane and chunk" >&2; return 1; }
   grep -Eq '^    timeout-minutes: [0-9]+$' "$j" || { echo "accept has no timeout" >&2; return 1; }
   # One chunk of one lane: ci-suite.sh caps it at 60 minutes, after the build.
@@ -157,22 +157,28 @@ t_accept_job() {
   ! grep -q 'name: release-set' "$j" || { echo "a chunk job uploads the release set" >&2; return 1; }
 }
 
-# The matrix is lane x chunk, 2 x ACCEPT_CHUNKS jobs, none cancelling another;
-# the gate is told the same chunk count.
+# The matrix lists, per lane, chunks 1..N with `chunks: N` (the lanes differ:
+# ACCEPT_CHUNKS_AOT and ACCEPT_CHUNKS_INTERPRETER), none cancelling another;
+# the gate is told the same two counts.
 t_accept_matrix() {
-  local j n lanes chunks want i
+  local j lane n want got i
   j=$(job accept)
   grep -qx '      fail-fast: false' "$j" || { echo "accept matrix cancels on failure" >&2; return 1; }
-  lanes=$(sed -n 's/^        lane: //p' "$j")
-  chunks=$(sed -n 's/^        chunk: //p' "$j")
-  assert_eq '[aot, interpreter]' "$lanes" "matrix lanes"
-  n=$(body "$F" | sed -n 's/^  ACCEPT_CHUNKS: //p')
-  [[ $n =~ ^[1-9][0-9]?$ ]] || { echo "no ACCEPT_CHUNKS" >&2; return 1; }
   want=
-  for ((i = 1; i <= n; i++)); do want="$want${want:+, }$i"; done
-  assert_eq "[$want]" "$chunks" "matrix chunks follow ACCEPT_CHUNKS"
-  step_run "$(job accept-gate)" 'Gate the acceptance' | grep -q -- '--total-chunks "$ACCEPT_CHUNKS"' ||
-    { echo "the gate is not given ACCEPT_CHUNKS" >&2; return 1; }
+  for lane in aot interpreter; do
+    n=$(body "$F" | sed -n "s/^  ACCEPT_CHUNKS_$(printf '%s' "$lane" | tr a-z A-Z): //p")
+    [[ $n =~ ^[1-9][0-9]?$ ]] || { echo "no ACCEPT_CHUNKS_$lane" >&2; return 1; }
+    for ((i = 1; i <= n; i++)); do want="$want          - { lane: $lane, chunk: $i, chunks: $n }
+"; done
+  done
+  got=$(grep -E '^          - \{ lane: ' "$j"; echo)
+  assert_eq "${want%
+}" "${got%
+}" "matrix entries follow the per-lane ACCEPT_CHUNKS_*"
+  ! grep -Eq '^        (lane|chunk): ' "$j" || { echo "accept matrix is a cross product again" >&2; return 1; }
+  grep -qx '      CHUNKS: ${{ matrix.chunks }}' "$j" || { echo "the job does not take its lane's chunk count from the matrix" >&2; return 1; }
+  step_run "$(job accept-gate)" 'Gate the acceptance' | grep -q -- '--aot-chunks "$ACCEPT_CHUNKS_AOT" --interpreter-chunks "$ACCEPT_CHUNKS_INTERPRETER"' ||
+    { echo "the gate is not given both lanes' chunk counts" >&2; return 1; }
   # The result artifact name has the lane and chunk, and the gate reads this attempt's.
   step "$j" 'Upload the chunk result' | grep -qx '          name: accept-result-${{ github.run_attempt }}-${{ matrix.lane }}-${{ matrix.chunk }}' ||
     { echo "chunk result artifact name" >&2; return 1; }
@@ -360,9 +366,9 @@ t_steps() {
   run_step accept 'Prepare the release set' \
     'release-set prepare --package-out /rt/package-out --version 147.0.4 --revision 1 --work /rt/release' VERSION=147.0.4 REVISION=1
   run_step accept 'Accept the engine chunk' \
-    'accept-engine --package /rt/release/package --testsrc /rt/release/testsrc --toolchain /tc --sysroot /sr --nightmonkey nightmonkey --require-clean-runner --lane aot --total-chunks 4 --this-chunk 3 --result /rt/accept-chunk.txt' \
-    TOOLCHAIN_ROOT=/tc SYSROOT=/sr LANE=aot ACCEPT_CHUNKS=4 CHUNK=3
-  run_step accept-gate 'Gate the acceptance' 'accept-gate --results /rt/accept-results --pin aa --total-chunks 4' PIN=aa ACCEPT_CHUNKS=4
+    'accept-engine --package /rt/release/package --testsrc /rt/release/testsrc --toolchain /tc --sysroot /sr --nightmonkey nightmonkey --require-clean-runner --lane aot --total-chunks 6 --this-chunk 3 --result /rt/accept-chunk.txt' \
+    TOOLCHAIN_ROOT=/tc SYSROOT=/sr LANE=aot CHUNKS=6 CHUNK=3
+  run_step accept-gate 'Gate the acceptance' 'accept-gate --results /rt/accept-results --pin aa --aot-chunks 6 --interpreter-chunks 2' PIN=aa ACCEPT_CHUNKS_AOT=6 ACCEPT_CHUNKS_INTERPRETER=2
   run_step finalize 'Prepare the release set' \
     'release-set prepare --package-out /rt/package-out --version 147.0.4 --revision 1 --work /rt/release' VERSION=147.0.4 REVISION=1
   run_step finalize 'Finalize the release manifest' 'release-set finalize --work /rt/release --tag engine-v147.0.4-1 --engine-sha256 ee' \
