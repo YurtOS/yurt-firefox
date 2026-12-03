@@ -1363,7 +1363,7 @@ index cc92af9038b4..8f7f681fa627 100644
  
        Rooted<SharedPropMap*> sharedMap(cx, map->asShared());
 diff --git a/js/src/vm/Shape.h b/js/src/vm/Shape.h
-index 618469c97c0d..9545dfe43101 100644
+index 618469c97c0d..982ebeb60fb4 100644
 --- a/js/src/vm/Shape.h
 +++ b/js/src/vm/Shape.h
 @@ -364,6 +364,10 @@ class Shape : public gc::CellWithTenuredGCPointer<gc::TenuredCell, BaseShape> {
@@ -1393,7 +1393,21 @@ index 618469c97c0d..9545dfe43101 100644
   protected:
    Shape(Kind kind, BaseShape* base, ObjectFlags objectFlags)
        : CellWithTenuredGCPointer(base),
-@@ -509,6 +522,9 @@ class NativeShape : public Shape {
+@@ -490,6 +503,13 @@ class Shape : public gc::CellWithTenuredGCPointer<gc::TenuredCell, BaseShape> {
+     static_assert(KIND_MASK == JS::shadow::Shape::KIND_MASK);
+     static_assert(FIXED_SLOTS_SHIFT == JS::shadow::Shape::FIXED_SLOTS_SHIFT);
+     static_assert(FIXED_SLOTS_MASK == JS::shadow::Shape::FIXED_SLOTS_MASK);
++    // PERMUTED_SLOTS_BIT is ours. Fail the build if it overlaps any field or
++    // bit above. A flag upstream adds later is not named here, so it is not
++    // checked: see PROVENANCE.md (yurt-firefox).
++    static_assert((PERMUTED_SLOTS_BIT &
++                   (MAP_LENGTH_MASK | (KIND_MASK << KIND_SHIFT) |
++                    FIXED_SLOTS_MASK | SMALL_SLOTSPAN_MASK |
++                    REPLACEABLE_INITIAL_SHAPE_BIT)) == 0);
+   }
+ };
+ 
+@@ -509,6 +529,9 @@ class NativeShape : public Shape {
      MOZ_ASSERT(base->clasp()->isNativeObject());
      MOZ_ASSERT(mapLength <= PropMap::Capacity);
      immutableFlags |= (nfixed << FIXED_SLOTS_SHIFT) | mapLength;
@@ -1403,7 +1417,7 @@ index 618469c97c0d..9545dfe43101 100644
    }
  
   public:
-@@ -537,6 +553,11 @@ class NativeShape : public Shape {
+@@ -537,6 +560,11 @@ class NativeShape : public Shape {
    // For JIT usage.
    static constexpr uint32_t fixedSlotsMask() { return FIXED_SLOTS_MASK; }
    static constexpr uint32_t fixedSlotsShift() { return FIXED_SLOTS_SHIFT; }
@@ -1415,7 +1429,7 @@ index 618469c97c0d..9545dfe43101 100644
  };
  
  // Shared shape for a NativeObject.
-@@ -586,6 +607,9 @@ class SharedShape : public NativeShape {
+@@ -586,6 +614,9 @@ class SharedShape : public NativeShape {
    uint32_t slotSpanSlow() const {
      MOZ_ASSERT(isShared());
      const JSClass* clasp = getObjectClass();
@@ -1425,7 +1439,7 @@ index 618469c97c0d..9545dfe43101 100644
      return SharedPropMap::slotSpan(clasp, propMap(), propMapLength());
    }
    uint32_t slotSpan() const {
-@@ -605,6 +629,21 @@ class SharedShape : public NativeShape {
+@@ -605,6 +636,21 @@ class SharedShape : public NativeShape {
      return immutableFlags & REPLACEABLE_INITIAL_SHAPE_BIT;
    }
  

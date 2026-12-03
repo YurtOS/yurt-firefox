@@ -252,6 +252,13 @@ with the base):
   (gate run 46240837063).
 - **0010** `js/src/vm/Shape.h`: 161 takes `ImmutableFlags` bit 21 for `REPLACEABLE_INITIAL_SHAPE_BIT`,
   the bit the queue used for `PERMUTED_SLOTS_BIT`. **`PERMUTED_SLOTS_BIT` is now `1 << 22`.**
+  `Shape::staticAsserts` fails the build if `PERMUTED_SLOTS_BIT` overlaps a field or bit that exists
+  today (for example if a rebase renumbers one onto bit 22). It cannot see a flag upstream adds later:
+  C++ cannot list an enum's members, so the assert names today's. A flag appended after
+  `REPLACEABLE_INITIAL_SHAPE_BIT` makes this patch's hunk fail to apply (checked against 161's header),
+  which is how 161's collision surfaced. A flag inserted elsewhere with value 22 would apply silently and
+  is not guarded (#52). `ObjectFlag::PermutedSlots` has no guard at all: `ObjectFlag` has no mask to
+  check against, and a duplicate value there would need every flag listed.
 - **0017** (new) `modules/libpref/init/StaticPrefList.yaml`: keeps
   `javascript.options.experimental.inline_simple_field_initializers` off, its 160 default. 161 turns it
   on (and widens it from `= 0` to number literals): when every instance field of a base class qualifies,
