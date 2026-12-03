@@ -252,6 +252,10 @@ with the base):
   (gate run 46240837063).
 - **0010** `js/src/vm/Shape.h`: 161 takes `ImmutableFlags` bit 21 for `REPLACEABLE_INITIAL_SHAPE_BIT`,
   the bit the queue used for `PERMUTED_SLOTS_BIT`. **`PERMUTED_SLOTS_BIT` is now `1 << 22`.**
+  `Shape::staticAsserts` now fails the build if `PERMUTED_SLOTS_BIT` overlaps any other
+  `ImmutableFlags` field or bit, so a later upstream bit that lands elsewhere in the enum cannot alias
+  it silently (#52). `ObjectFlag::PermutedSlots` has no such guard: `ObjectFlag` has no mask to check
+  against, and a duplicate value there would need every flag listed.
 - **0017** (new) `modules/libpref/init/StaticPrefList.yaml`: keeps
   `javascript.options.experimental.inline_simple_field_initializers` off, its 160 default. 161 turns it
   on (and widens it from `= 0` to number literals): when every instance field of a base class qualifies,
