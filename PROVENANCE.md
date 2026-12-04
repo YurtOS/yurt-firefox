@@ -233,7 +233,7 @@ reallocated by copying instead. Native builds are unaffected: there `UnmapPages`
 | Tracking | issue #50 |
 
 The sixteen patches 0001-0016 were rebased with their intent unchanged, and 0017 is new on 161 (below;
-0018 has its own section at the end).
+0018 has its own section at the end; in the numbering of this section, since renumbered, see the last section).
 `git rebase` of the 160 queue onto
 161.0 stopped on two patches; every other patch applies as it was (their hashes and context lines changed
 with the base):
@@ -395,18 +395,20 @@ of the 34 jstests whose uncaught-exception reports differed now match.
 
 ## Patch 0017 dropped; JSOP_SEMANTICS_VERSION 3 (2026-12-04)
 
-NightMonkey now handles the constructor shape 161's `inline_simple_field_initializers` produces
-(YurtOS/nightmonkey#79: an enumerable `InitProp` on a constructor receiver is a constructor-layout field
+NightMonkey now types the public-name defines of the constructor shape 161's
+`inline_simple_field_initializers` produces (YurtOS/nightmonkey#79: an enumerable `InitProp` on a constructor receiver is a constructor-layout field
 add; 1325-1954 ms to 381-407 ms on a probe of 2M constructions, AOT, pref on). The patch that kept the
 pref off (its 160 default) is dropped, so 161 emits its own bytecode for a base class whose fields all
 qualify: `InitProp` and `InitHiddenElem` in the constructor instead of a call of `.initializers`. The
 emitter's output changes, so `JSOP_SEMANTICS_VERSION` in patch 0009 (`vm/Opcodes.h`) goes from 2 to 3, as
-its own comment requires; NightMonkey's `ff161` table records 3. Private-name fields (`InitHiddenElem`)
-are not typed by NightMonkey yet (they take the generic runtime op, as before), so a class with them is
-no slower than it was with the pref off only where results, not speed, matter (YurtOS/nightmonkey#53).
+its own comment requires; NightMonkey's `ff161` table records 3. NightMonkey types the public-name
+defines only (the probe above uses public fields). Private-name fields emit `InitHiddenElem`, which still
+takes the generic runtime op, so a class whose inlined fields include private names may be slower than it
+was with the pref off, when the `.initializers` function ran them; results are unchanged. That optimisation
+is still open (YurtOS/nightmonkey#53).
 
 The export renumbers the queue: the old 0018, 0019 and 0020 are now 0017, 0018 and 0019. The dated sections
 above keep the numbers the patches had when they were written. The queue tree moves to
-`0a7e57df7447492658096660564c1d7229c25a40` (`UPSTREAM`). The dropped patch's two tests go with it
-(`fields/yurt-field-initializers-not-inlined.js`, and the `|jit-test|` pref line in
-`parser/script-source-extent.js`, which now runs with upstream's default).
+`0a7e57df7447492658096660564c1d7229c25a40` (`UPSTREAM`). The dropped patch's test
+`fields/yurt-field-initializers-not-inlined.js` goes with it, and `parser/script-source-extent.js` loses only
+its explicit pref line: it stays in the suite and runs with upstream's default.
