@@ -233,7 +233,8 @@ reallocated by copying instead. Native builds are unaffected: there `UnmapPages`
 | Tracking | issue #50 |
 
 The sixteen patches 0001-0016 were rebased with their intent unchanged, and 0017 is new on 161 (below;
-0018 has its own section at the end; in the numbering of this section, since renumbered, see the last section).
+0018 has its own section at the end). The numbers in this section and the dated sections below are the ones the
+patches had when written: 0017 was dropped on 2026-12-04 and the file named 0017 is now a different patch (see the last section).
 `git rebase` of the 160 queue onto
 161.0 stopped on two patches; every other patch applies as it was (their hashes and context lines changed
 with the base):
