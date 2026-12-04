@@ -3,7 +3,7 @@
 # grows at its end: a patch that adds a member to struct ExternalCompilerHooks
 # adds it last, so a table an embedder initialises by position (NightMonkey's,
 # built against an earlier engine release) still names every hook it knows and
-# leaves the new ones null (patches 0013, 0015, 0020). 0009 and 0010 built the
+# leaves the new ones null (patches 0013, 0015, 0019). 0009 and 0010 built the
 # table, before any engine release; for each patch from 0013 on, every run of
 # added lines in the struct that declares a member (on one line or several)
 # must end at the struct's closing `};`.
@@ -57,7 +57,7 @@ queue_only_appends() {
 }
 
 # The check must catch a member inserted before an existing one, on one line
-# or on several: patch 0020 with a member added above innermostFrame's
+# or on several: patch 0019 with a member added above innermostFrame's
 # declaration (a context line there).
 mutate() { # <patch> <lines to insert, as a printf format> <out>
   awk -v ins="$2" '
@@ -67,7 +67,7 @@ mutate() { # <patch> <lines to insert, as a printf format> <out>
 }
 catches_an_insertion() {
   local p
-  p=$(ls "$ROOT"/patches/0020-*.patch)
+  p=$(ls "$ROOT"/patches/0019-*.patch)
   mutate "$p" '+  void (*inserted)(JSContext* cx);\n' "$WORK/one.patch"
   assert_eq "  void (*inserted)(JSContext* cx);" "$(misplaced "$WORK/one.patch")" "one-line insertion not caught"
   mutate "$p" '+  void (*inserted)(JSContext* cx,\n+                   uint32_t n);\n' "$WORK/two.patch"
