@@ -1968,10 +1968,10 @@ index b13004c935be..89d0a1269c36 100644
  
  inline void NativeObject::privatePreWriteBarrier(HeapSlot* pprivate) {
 diff --git a/js/src/vm/Opcodes.h b/js/src/vm/Opcodes.h
-index f444dfb6c950..0b1a999783ef 100644
+index f444dfb6c950..973200572170 100644
 --- a/js/src/vm/Opcodes.h
 +++ b/js/src/vm/Opcodes.h
-@@ -11,6 +11,27 @@
+@@ -11,6 +11,35 @@
  
  #include "js/TypeDecls.h"
  
@@ -1993,8 +1993,16 @@ index f444dfb6c950..0b1a999783ef 100644
 + *      DynamicImport takes a uint8 ImportPhase operand (length 1 -> 2);
 + *      CreateSuppressedError, AddDisposable and TakeDisposeCapability are
 + *      no longer build-flag gated.
++ *   3: FIREFOX_161_0_RELEASE. The emitter inlines simple instance field
++ *      initializers into a base class constructor (the
++ *      experimental.inline_simple_field_initializers pref, on by default in
++ *      161): when every field is a number literal (negated or not) with a
++ *      plain or private non-index name, no private methods, accessors or
++ *      instance decorators, and at most 8 fields, the constructor defines
++ *      them with InitProp and InitHiddenElem instead of calling the
++ *      `.initializers` function. No opcode changed.
 + */
-+#define JSOP_SEMANTICS_VERSION 2
++#define JSOP_SEMANTICS_VERSION 3
 +
  // clang-format off
  /*
