@@ -110,13 +110,11 @@ branch; `org.md` ("PRs run the PR tier only") forbids the full tier there.
   local checks for what those skip. Say in the PR what only the full gate covers.
 - The full gate runs on `main`. Whoever merges an engine-input change dispatches
   `gate.yml` on `main` right after the merge, unless a full run at that exact
-  commit is in progress or green, and follows it to its end. A red run is fixed
-  or reverted at once.
+  commit is in progress or green, checks that the run's head is the merge
+  commit, and follows it to its end. A red run is fixed or reverted at once.
 - The nightly is a second net, not a substitute: it tests whatever `main` holds
-  that night. It runs in full when an engine input changed since the newest
-  completed nightly or dispatch on `main`. Otherwise it runs no tests and repeats
-  that run's result, so a green one may have tested nothing, and an old red
-  clears only with an engine-input change or a dispatch.
+  that night and may skip the tests, so a green nightly alone proves nothing
+  about a merge. The header of `gate.yml` says when it runs in full.
 - A PR that changes `NIGHTMONKEY_PIN` is the exception: the tier job runs the
   full gate on every push without a label, and it must be green before merge.
   Push it only at reviewed heads, a round's fixes together, so each push is a
