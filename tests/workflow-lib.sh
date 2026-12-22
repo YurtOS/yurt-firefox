@@ -16,6 +16,10 @@ has_line() { [ "$(body "$1" | sed 's/^[[:space:]]*//' | grep -cxF -- "$2")" -ge 
 # step <file> <name>: the body of the step named <name>, up to the next step.
 step() { body "$1" | awk -v n="- name: $2" '{t=$0; sub(/^[[:space:]]+/, "", t)} f && t ~ /^- name:/{exit} t == n{f=1} f{print}'; }
 
+# job_text <file> <name>: the job block `  <name>:` of a workflow, without
+# full-line comments. step, step_run and exec_step take it as a file.
+job_text() { body "$1" | awk -v j="  $2:" 'f && /^  [^ ]/{exit} f{print} $0 == j{f=1}'; }
+
 # step_run <file> <name>: the step's `run:` script (a one-liner, or a `run: |`
 # block dedented).
 step_run() {
