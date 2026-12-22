@@ -92,7 +92,10 @@ never the bare tag.
   the pinned gate by design. Merge the NightMonkey change first, then open the
   queue PR that bumps `NIGHTMONKEY_PIN` alongside the patch.
 - **Pin bump.** A PR that changes `NIGHTMONKEY_PIN` runs the full gate without a
-  label (the tier job promotes it) and must show it green before merge. An
+  label (the tier job promotes it) and must show it green before merge. Its
+  `pin` job requires the pin on NightMonkey's `yurt`, and its `jit-floor` job
+  checks the counts; compare the printed sums with `baseline/jit-floor.txt`
+  and update that file when they moved, up as well as down. An
   engine change that should reach NightMonkey is followed by an engine release
   (`release.yml`, tag `engine-v<version>-<n>`) and a NightMonkey PR that pins
   it (`scripts/update-engine-release.sh <tag>` there). This repository's

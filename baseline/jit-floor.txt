@@ -1,9 +1,17 @@
-# jit-test floors for scripts/accept-engine.sh: each lane's "night: jit: N
-# passing execution results verified" count (passed minus skipped, printed by
-# NightMonkey's scripts/check-test-log.py) must be >= its floor. A release runs
-# each lane in 4 chunks (release.yml) and scripts/accept-gate.sh checks the
-# sum of a lane's chunks against its floor. A queue PR
-# that legitimately changes the counts updates this file. The counts depend on
+# jit-test floors: each lane's "night: jit: N passing execution results
+# verified" count (passed minus skipped, printed by NightMonkey's
+# scripts/check-test-log.py) must be >= its floor. scripts/accept-gate.sh checks
+# the sum of a lane's chunks, in a release (release.yml, ACCEPT_CHUNKS_*) and in
+# the full gate (gate.yml, SHARDS); scripts/accept-engine.sh checks an unchunked
+# run. The PR that changes the counts updates this file, up as well as down:
+#   - a pin bump runs the full gate: take the sums its jit-floor job prints (a
+#     rise does not turn it red, so compare them);
+#   - a PR that only gets the subset and adds tests leaves the floors; raise them
+#     after the next full run on main;
+#   - one that drops tests on purpose lowers each floor by what those tests
+#     counted in the last full run on main: their TEST-PASS lines in that lane's
+#     part of the shard's job log, without the "(code 59," ones (skipped).
+# The counts depend on
 # both the Firefox version of the test-source bundle (which tests exist) and
 # NIGHTMONKEY_PIN (which of them NightMonkey runs and excludes), so a Firefox
 # version bump or a pin bump may move them too.
@@ -25,5 +33,8 @@
 # 17-patch run 46258194962 matched or exceeded it on shards 1-3 (AOT 2221 +
 # 2222 + 2185, interpreter 2270 + 2271 + 2234), and the final gate re-measures
 # all four.
-aot_verified=13615
+# Firefox 161.0 without that patch (#61), NightMonkey 208cff2: nightly gate run
+# 47602803051 (AOT 2231 + 2232 + 2194 + 6998, interpreter 2269 + 2270 + 2233 +
+# 7037); the engine-v161.0-5 release run 47499821937 has the same sums.
+aot_verified=13655
 interpreter_verified=13809
