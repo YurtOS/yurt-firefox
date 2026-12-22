@@ -224,6 +224,12 @@ t_gate() {
   for j in pin jit-test jit-floor; do
     assert_eq "    if: needs.tier.outputs.mode == 'full'" "$(job_text "$f" "$j" | grep -E '^    if:')" "the $j job runs on the full tier only"
   done
+  # The two checking jobs have no other condition (a skipped check is green) and
+  # check out this repository, whose scripts they run.
+  for j in pin jit-floor; do
+    assert_eq 1 "$(job_text "$f" "$j" | grep -cE '^[[:space:]]+(- )?if:')" "if: lines in the $j job"
+    step <(job_text "$f" "$j") "Check out this repository" | grep -q 'uses: actions/checkout@' || { echo "$j does not check out this repository" >&2; return 1; }
+  done
   body "$f" | grep -q 'steps.pin.outputs.sha' || { echo "gate.yml checkout does not use the pin" >&2; return 1; }
   body "$f" | grep -q 'repository: YurtOS/nightmonkey' || { echo "gate.yml does not check out YurtOS/nightmonkey" >&2; return 1; }
   has_line "$f" 'test ! -e nightmonkey/firefox' || { echo "gate.yml does not check the link target is free" >&2; return 1; }
@@ -628,8 +634,10 @@ floor_refused() {
 # step, the artifacts, and accept-gate.sh over all of them.
 t_gate_floor() {
   local s
+  step "$WF/gate.yml" "$COUNT_STEP" | grep -qxF '          PIN: ${{ steps.pin.outputs.sha }}' || { echo "the count step does not get the pin" >&2; return 1; }
   floor_fixture
-  for s in 1 2 3 4; do count_step "$s"; done
+  for s in 1 2 3 4; do count_step "$s" >"$R/out"; done
+  assert_eq "$(cat "$R"/t4/gate-count/*/result.txt)" "$(cat "$R/out")" "the job log shows the shard's results"
   transfer
   floor_step
   assert_eq 0 "$RC" "$OUT"
@@ -668,12 +676,13 @@ t_gate_floor() {
 # reason, and leaves no result for that lane.
 t_gate_count_bad_log() {
   local c rc out log
-  for c in missing none two nul; do
+  for c in missing none prefixed two nul; do
     floor_fixture
     log=$R/t1/nightmonkey-logs/jit-interpreter.log
     case $c in
       missing) rm "$log"; set -- "no lane log $log" ;;
       none) lane_log 1 interpreter; set -- "no 'night: jit: N passing execution results verified' line in $log" ;;
+      prefixed) lane_log 1 interpreter; echo "x night: jit: 5 passing execution results verified" >>"$log"; set -- "no 'night: jit: N passing execution results verified' line in $log" ;;
       two) lane_log 1 interpreter 5 6; set -- "2 'night: jit: N passing execution results verified' lines in $log; want one" ;;
       nul) printf '\000\n' >>"$log"; set -- "$log contains NUL bytes" ;;
     esac
