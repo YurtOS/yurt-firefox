@@ -108,9 +108,15 @@ branch; `org.md` ("PRs run the PR tier only") forbids the full tier there.
 - A PR gets what every push already runs (`engine.yml` and `queue.yml` for a
   non-Markdown change, and the gate's `JIT_SUBSET` for an engine input), plus
   local checks for what those skip. Say in the PR what only the full gate covers.
-- The full gate runs on `main`: nightly when an engine input changed. After
-  merging such a change, follow that run to its end, or dispatch `gate.yml` on
-  `main` right after the merge. A red run is fixed or reverted at once.
+- The full gate runs on `main`: nightly when an engine input changed since the
+  last completed run there, or by a dispatch of `gate.yml` on `main`. Whoever
+  merges such a change dispatches it right after the merge, or waits for the
+  nightly, and follows that run to its end. Check that the four shard jobs ran:
+  a nightly with nothing to test is green too. A red run is fixed or reverted
+  at once; the nightly only carries an old red forward, so clearing it takes an
+  engine-input change or a dispatch.
+- Before a dispatch, check for a run in progress or already green at that exact
+  head instead of duplicating it.
 - A PR that changes `NIGHTMONKEY_PIN` is the exception: the tier job runs the
   full gate on every push without a label, and it must be green before merge.
   Push it only at reviewed heads, a round's fixes together, so each push is a
