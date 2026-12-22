@@ -23,8 +23,9 @@ name: gate
 #     would otherwise be the first to refuse: `jit-floor` sums each lane's
 #     verified count over the shards against baseline/jit-floor.txt, and `pin`
 #     requires NIGHTMONKEY_PIN on NightMonkey's yurt (and
-#     RELEASE_REQUIRES_NIGHTMONKEY in the pin). A pin merged there later stays
-#     red here until a dispatch on main.
+#     RELEASE_REQUIRES_NIGHTMONKEY in the pin). If the pin is merged
+#     there only later, re-run the failed `pin` job (it fetches yurt again);
+#     once a nightly has carried the red forward, dispatch on main instead.
 #   subset: the JIT_SUBSET path filters in both lanes, in the `build` job.
 #     A pull request without the label that changes an engine input
 #     (ENGINE_INPUTS: the queue, the pins, the build script, the full tier's
@@ -484,13 +485,16 @@ jobs:
           jit_count='' jit_reason=''
           # shellcheck source=/dev/null
           . scripts/lib/jit-floor.sh
-          inputs=$(sha256sum "$RUNNER_TEMP/shard-inputs/shard-inputs.tar.zst")
+          # shellcheck source=/dev/null
+          . scripts/lib/package-contract.sh
+          inputs=$(pc_sha256_line "$RUNNER_TEMP/shard-inputs/shard-inputs.tar.zst")
           for lane in aot interpreter; do
             jit_verified "$RUNNER_TEMP/nightmonkey-logs/jit-$lane.log" || { echo "jit $lane: $jit_reason" >&2; exit 1; }
             mkdir -p "$RUNNER_TEMP/gate-count/$lane"
             printf 'lane=%s\nchunk=%s\ntotal_chunks=%s\nverified=%s\npin=%s\nengine_sha256=%s\n' \
               "$lane" "$SHARD" "$SHARDS" "$jit_count" "$PIN" "${inputs%% *}" > "$RUNNER_TEMP/gate-count/$lane/result.txt"
           done
+          cat "$RUNNER_TEMP"/gate-count/*/result.txt
 
       # No attempt number in the names: "Re-run failed jobs" keeps the green
       # shards' counts, and a rerun shard replaces its own.
