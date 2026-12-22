@@ -201,6 +201,9 @@ t_queue() {
 
 # gate.yml: the semantic gate. The engine tree built from the queue is the
 # test-source tree; it is never the bare tag or the YurtOS/firefox fork.
+COUNT_STEP='Write the shard counts'
+FLOOR_STEP='Check the floors'
+PIN_STEP='Require NIGHTMONKEY_PIN on yurt'
 SUBSET_STEP='jit-tests (subset, both lanes)'
 SHARD_STEP='jit-tests (shard ${{ matrix.shard }}, both lanes)'
 TIER_STEP='Pick the tier'
@@ -217,7 +220,16 @@ t_gate() {
   # The tier comes from the tier job's API reads, never from the event's labels
   ! body "$f" | grep -q 'github.event.pull_request.labels' || { echo "gate.yml reads labels from the event" >&2; return 1; }
   has_line "$f" "if: needs.tier.outputs.mode != 'none'" || { echo "the build job is not gated on the tier" >&2; return 1; }
-  has_line "$f" "if: needs.tier.outputs.mode == 'full'" || { echo "the shard jobs are not gated on the full tier" >&2; return 1; }
+  local j
+  for j in pin jit-test jit-floor; do
+    assert_eq "    if: needs.tier.outputs.mode == 'full'" "$(job_text "$f" "$j" | grep -E '^    if:')" "the $j job runs on the full tier only"
+  done
+  # The two checking jobs have no other condition (a skipped check is green) and
+  # check out this repository, whose scripts they run.
+  for j in pin jit-floor; do
+    assert_eq 1 "$(job_text "$f" "$j" | grep -cE '^[[:space:]]+(- )?if:')" "if: lines in the $j job"
+    step <(job_text "$f" "$j") "Check out this repository" | grep -q 'uses: actions/checkout@' || { echo "$j does not check out this repository" >&2; return 1; }
+  done
   body "$f" | grep -q 'steps.pin.outputs.sha' || { echo "gate.yml checkout does not use the pin" >&2; return 1; }
   body "$f" | grep -q 'repository: YurtOS/nightmonkey' || { echo "gate.yml does not check out YurtOS/nightmonkey" >&2; return 1; }
   has_line "$f" 'test ! -e nightmonkey/firefox' || { echo "gate.yml does not check the link target is free" >&2; return 1; }
@@ -236,9 +248,9 @@ t_gate() {
   # the test tree is never the fork or a bare tag checkout
   ! body "$f" | grep -Eiq 'YurtOS/firefox|mozilla-firefox|FIREFOX_RELEASE|git (clone|fetch).*(firefox|--branch)' ||
     { echo "gate.yml references the fork or a bare tag as the test tree" >&2; return 1; }
-  # NightMonkey, once in the build job and once in the shard job
-  [ "$(body "$f" | grep -c 'repository:')" = 2 ] || { echo "gate.yml checks out more than NightMonkey" >&2; return 1; }
-  [ "$(body "$f" | grep -c 'repository: YurtOS/nightmonkey')" = 2 ] || { echo "gate.yml checks out something besides NightMonkey" >&2; return 1; }
+  # NightMonkey, once each in the pin, build and shard jobs
+  [ "$(body "$f" | grep -c 'repository:')" = 3 ] || { echo "gate.yml checks out more than NightMonkey" >&2; return 1; }
+  [ "$(body "$f" | grep -c 'repository: YurtOS/nightmonkey')" = 3 ] || { echo "gate.yml checks out something besides NightMonkey" >&2; return 1; }
   # nothing may let a failing step pass
   ! body "$f" | grep -q 'continue-on-error' || { echo "gate.yml uses continue-on-error" >&2; return 1; }
   no_or_on "$f" 'ci-suite.sh'
@@ -328,6 +340,17 @@ t_gate_tier() {
     'pull_request||README.md\nmozconfig\n|subset' \
     'pull_request||scripts/lib/patch-queue.sh\n|subset' \
     'pull_request||.github/workflows/gate.yml\n|subset' \
+    'pull_request||baseline/jit-floor.txt\n|subset' \
+    'pull_request||scripts/accept-gate.sh\n|subset' \
+    'pull_request||scripts/release-check.sh\n|subset' \
+    'pull_request||RELEASE_REQUIRES_NIGHTMONKEY\n|subset' \
+    'pull_request||docs/RELEASE_REQUIRES_NIGHTMONKEY.md\n|none' \
+    'pull_request||RELEASE_REQUIRES_NIGHTMONKEY.md\n|none' \
+    'pull_request||baseline/jit-floor_txt\n|none' \
+    'pull_request||baseline/jit-floor.txt.orig\n|none' \
+    'pull_request||scripts/accept-gate_sh\n|none' \
+    'pull_request||scripts/release-check.sh.md\n|none' \
+    'pull_request||x/scripts/accept-gate.sh\n|none' \
     'pull_request|ci:fuller\n|scripts/check-queue.sh\ndocs/mozconfig.md\n|none' \
     'schedule|||full' \
     'workflow_dispatch|||full'; do
@@ -401,6 +424,16 @@ STUB
     "schedule|schedule,main,$old,success,https://h.test/1|ahead\n1\nNIGHTMONKEY_PIN\n||full" \
     "schedule|schedule,main,$old,success,https://h.test/1|ahead\n1\n.github/workflows/gate.yml\n||full" \
     "schedule|schedule,main,$old,success,https://h.test/1|diverged\n1\nREADME.md\n||full" \
+    "schedule|schedule,main,$old,success,https://h.test/1|ahead\n1\nbaseline/jit-floor.txt\n||full" \
+    "schedule|schedule,main,$old,success,https://h.test/1|ahead\n1\nscripts/accept-gate.sh\n||full" \
+    "schedule|schedule,main,$old,success,https://h.test/1|ahead\n1\nscripts/release-check.sh\n||full" \
+    "schedule|schedule,main,$old,success,https://h.test/1|ahead\n1\nRELEASE_REQUIRES_NIGHTMONKEY\n||full" \
+    "schedule|schedule,main,$old,failure,https://h.test/1|ahead\n1\nbaseline/jit-floor.txt\n||full" \
+    "schedule|schedule,main,$old,failure,https://h.test/1|ahead\n1\nscripts/accept-gate.sh\n||full" \
+    "schedule|schedule,main,$old,failure,https://h.test/1|ahead\n1\nscripts/release-check.sh\n||full" \
+    "schedule|schedule,main,$old,failure,https://h.test/1|ahead\n1\nRELEASE_REQUIRES_NIGHTMONKEY\n||full" \
+    "schedule|schedule,main,$old,success,https://h.test/1|ahead\n1\nbaseline/ci-run.md\n||none" \
+    "schedule|schedule,main,$old,failure,https://h.test/1|ahead\n1\nbaseline/ci-run.md\n||fail" \
     "schedule|schedule,main,$old,success,https://h.test/1|ahead\n300\nREADME.md\n||full" \
     "schedule|schedule,main,$old,success,https://h.test/1|ahead\n1\nREADME.md\n|COMPARE_FAIL|full" \
     "schedule|schedule,main,$head,success,https://h.test/1||RUNS_FAIL|full" \
@@ -476,7 +509,9 @@ t_gate_concurrency() {
   done
   # Every other job needs the tier, so skipping it skips them.
   assert_eq "needs: tier
-needs: [tier, build]" "$(body "$f" | grep -E '^    needs:' | sed 's/^[[:space:]]*//')" "jobs need the tier"
+needs: tier
+needs: [tier, build]
+needs: [tier, jit-test]" "$(body "$f" | grep -E '^    needs:' | sed 's/^[[:space:]]*//')" "jobs need the tier"
 }
 
 # "Re-run failed jobs" reruns a failed shard but not the build job that
@@ -491,6 +526,192 @@ t_gate_shard_inputs() {
   case $up in *run_attempt*) echo "the shard-inputs name depends on the attempt: $up" >&2; return 1 ;; esac
   [ "$(step "$f" "Upload the shard inputs" | grep -cxE '[[:space:]]+overwrite: true')" = 1 ] ||
     { echo "the shard-inputs upload does not overwrite" >&2; return 1; }
+}
+
+# The pin job: release-check.sh's ancestry check over NightMonkey's full yurt
+# history (its logic is tested in test-release-workflow.sh), on its own, so an
+# unmerged pin still gets its jit lanes. A refusal fails the step.
+t_gate_pin_on_yurt() {
+  local f="$WF/gate.yml" d rc=0 co
+  co=$(step <(job_text "$f" pin) "Check out NightMonkey yurt (full history)")
+  assert_eq "          repository: YurtOS/nightmonkey
+          ref: yurt
+          path: nightmonkey-history
+          fetch-depth: 0
+          persist-credentials: false" "$(printf '%s\n' "$co" | grep -E '^          [^ ]')" "the pin job's NightMonkey checkout"
+  d=$(mktemp -d)
+  mkdir "$d/scripts"
+  printf '#!/bin/sh\necho "$*" >>"$CALLS"\nexit "${STUB_RC:-0}"\n' >"$d/scripts/release-check.sh"
+  chmod +x "$d/scripts/release-check.sh"
+  exec_step <(job_text "$f" pin) "$PIN_STEP" "$d" CALLS="$d/calls"
+  assert_eq "nightmonkey nightmonkey-history" "$(cat "$d/calls")" "release-check.sh call"
+  exec_step <(job_text "$f" pin) "$PIN_STEP" "$d" CALLS="$d/calls" STUB_RC=1 || rc=$?
+  assert_eq 1 "$rc" "a refused pin fails the step"
+  rm -rf "$d"
+}
+
+# Fixture for the floor tests: a repository root $R with the real scripts, a
+# pin and floors of its own (so a floor change does not touch these tests), and
+# the counts per shard of nightly run 47602803051, which sum to those floors.
+floor_fixture() {
+  R=$(mktemp -d)
+  mkdir -p "$R/baseline"
+  cp -R "$ROOT/scripts" "$R/scripts"
+  printf '%040d\n' 7 >"$R/NIGHTMONKEY_PIN"
+  printf 'aot_verified=13655\ninterpreter_verified=13809\n' >"$R/baseline/jit-floor.txt"
+  AOT=(2231 2232 2194 6998)
+  INTERPRETER=(2269 2270 2233 7037)
+  local s
+  for s in 1 2 3 4; do
+    mkdir -p "$R/t$s/nightmonkey-logs" "$R/t$s/shard-inputs"
+    echo build-1 >"$R/t$s/shard-inputs/shard-inputs.tar.zst"
+    lane_log "$s" aot "${AOT[s - 1]}"
+    lane_log "$s" interpreter "${INTERPRETER[s - 1]}"
+  done
+}
+
+# lane_log <shard> <lane> <count>...: the lane's log, with one verified line per count.
+lane_log() {
+  local log=$R/t$1/nightmonkey-logs/jit-$2.log n
+  shift 2
+  echo 'TEST-PASS | js/src/jit-test/tests/a.js | Success (code 0, args "") [0.1 s]' >"$log"
+  for n in "$@"; do echo "night: jit: $n passing execution results verified" >>"$log"; done
+}
+
+# count_step <shard>: run the shard job's count step.
+count_step() {
+  exec_step <(job_text "$WF/gate.yml" jit-test) "$COUNT_STEP" "$R" RUNNER_TEMP="$R/t$1" SHARD="$1" SHARDS=4 \
+    PIN="$(cat "$R/NIGHTMONKEY_PIN")"
+}
+
+# transfer: move the results as the artifacts do, with the names, paths and
+# pattern gate.yml gives: each upload's one file goes to <download path>/<artifact
+# name>/ when the name matches the download pattern.
+transfer() {
+  local s lane up name path pattern dest dl
+  dl=$(step <(job_text "$WF/gate.yml" jit-floor) "Download the shard counts")
+  pattern=$(printf '%s\n' "$dl" | sed -n 's/^          pattern: //p')
+  dest=$(printf '%s\n' "$dl" | sed -n 's/^          path: //p')
+  [ -n "$pattern" ] && [ -n "$dest" ] || { echo "no download pattern or path" >&2; return 1; }
+  dest=${dest//'${{ runner.temp }}'/$R/floor}
+  rm -rf "$R/floor"
+  mkdir -p "$R/floor"
+  for s in 1 2 3 4; do
+    for lane in aot interpreter; do
+      up=$(step <(job_text "$WF/gate.yml" jit-test) "Upload the $lane count")
+      name=$(printf '%s\n' "$up" | sed -n 's/^          name: //p')
+      path=$(printf '%s\n' "$up" | sed -n 's/^          path: //p')
+      name=${name//'${{ matrix.shard }}'/$s}
+      path=${path//'${{ runner.temp }}'/$R/t$s}
+      [ -f "$path" ] || { echo "the $lane count upload of shard $s names no file: '$path'" >&2; return 1; }
+      # shellcheck disable=SC2053 # the pattern is a glob
+      [[ $name == $pattern ]] || { echo "artifact '$name' does not match the download pattern '$pattern'" >&2; return 1; }
+      [ ! -e "$dest/$name" ] || { echo "two uploads are named '$name'" >&2; return 1; }
+      mkdir -p "$dest/$name"
+      cp "$path" "$dest/$name/"
+    done
+  done
+}
+
+# floor_step: run the floor job's check; sets RC, OUT and SUMMARY.
+floor_step() {
+  RC=0
+  : >"$R/summary"
+  OUT=$(exec_step <(job_text "$WF/gate.yml" jit-floor) "$FLOOR_STEP" "$R" RUNNER_TEMP="$R/floor" SHARDS=4 \
+    GITHUB_STEP_SUMMARY="$R/summary" 2>&1) || RC=$?
+  SUMMARY=$(cat "$R/summary")
+}
+
+# floor_refused <text>: the floor step failed, naming <text> in the log and in
+# the step summary.
+floor_refused() {
+  assert_eq 1 "$RC" "$OUT"
+  case $OUT in *"REFUSED: "*"$1"*) ;; *) echo "log lacks '$1': $OUT" >&2; return 1 ;; esac
+  case $SUMMARY in *"REFUSED: "*"$1"*) ;; *) echo "step summary lacks '$1': $SUMMARY" >&2; return 1 ;; esac
+}
+
+# The full tier's floor, from the lane logs to the verdict: the shard's count
+# step, the artifacts, and accept-gate.sh over all of them.
+t_gate_floor() {
+  local s
+  step "$WF/gate.yml" "$COUNT_STEP" | grep -qxF '          PIN: ${{ steps.pin.outputs.sha }}' || { echo "the count step does not get the pin" >&2; return 1; }
+  floor_fixture
+  for s in 1 2 3 4; do count_step "$s" >"$R/out"; done
+  assert_eq "$(cat "$R"/t4/gate-count/*/result.txt)" "$(cat "$R/out")" "the job log shows the shard's results"
+  transfer
+  floor_step
+  assert_eq 0 "$RC" "$OUT"
+  case $SUMMARY in *"aot: 13655 verified (floor 13655); interpreter: 13809 verified (floor 13809)"*) ;;
+    *) echo "sums not in the step summary: $SUMMARY" >&2; return 1 ;; esac
+  # One test fewer in either lane.
+  lane_log 3 aot 2193
+  count_step 3
+  transfer
+  floor_step
+  floor_refused "aot: 13654 verified over 4 chunks is below the floor aot_verified=13655"
+  lane_log 3 aot 2194
+  lane_log 4 interpreter 7036
+  count_step 3
+  count_step 4
+  transfer
+  floor_step
+  floor_refused "interpreter: 13808 verified"
+  lane_log 4 interpreter 7037
+  count_step 4
+  # A missing result.
+  transfer
+  rm -rf "$R/floor/"*/*aot-2
+  floor_step
+  floor_refused "7 result artifacts, want 8"
+  # A shard that tested another build.
+  echo build-2 >"$R/t2/shard-inputs/shard-inputs.tar.zst"
+  count_step 2
+  transfer
+  floor_step
+  floor_refused "engine_sha256"
+  rm -rf "$R"
+}
+
+# A lane log without exactly one verified line fails the shard, with the
+# reason, and leaves no result for that lane.
+t_gate_count_bad_log() {
+  local c rc out log
+  for c in missing none prefixed two nul; do
+    floor_fixture
+    log=$R/t1/nightmonkey-logs/jit-interpreter.log
+    case $c in
+      missing) rm "$log"; set -- "no lane log $log" ;;
+      none) lane_log 1 interpreter; set -- "no 'night: jit: N passing execution results verified' line in $log" ;;
+      prefixed) lane_log 1 interpreter; echo "x night: jit: 5 passing execution results verified" >>"$log"; set -- "no 'night: jit: N passing execution results verified' line in $log" ;;
+      two) lane_log 1 interpreter 5 6; set -- "2 'night: jit: N passing execution results verified' lines in $log; want one" ;;
+      nul) printf '\000\n' >>"$log"; set -- "$log contains NUL bytes" ;;
+    esac
+    rc=0
+    out=$(count_step 1 2>&1) || rc=$?
+    assert_eq 1 "$rc" "$c: $out"
+    assert_eq "jit interpreter: $1" "$out" "$c"
+    [ -z "$(find "$R/t1" -path '*interpreter*' -name result.txt)" ] || { echo "$c: a result was written" >&2; return 1; }
+    rm -rf "$R"
+  done
+}
+
+# "Re-run failed jobs" keeps the green shards' results: the count artifacts do
+# not depend on the attempt, and a rerun shard replaces its own.
+t_gate_count_artifacts() {
+  local lane up
+  for lane in aot interpreter; do
+    up=$(step <(job_text "$WF/gate.yml" jit-test) "Upload the $lane count")
+    [ -n "$up" ] || { echo "no upload of the $lane count" >&2; return 1; }
+    case $up in *run_attempt*) echo "the $lane count's name depends on the attempt" >&2; return 1 ;; esac
+    printf '%s\n' "$up" | grep -qx '          overwrite: true' || { echo "the $lane count upload does not overwrite" >&2; return 1; }
+    printf '%s\n' "$up" | grep -qx '          if-no-files-found: error' || { echo "a missing $lane count passes" >&2; return 1; }
+  done
+  # The floor step pipes its verdict into tee: Actions sets pipefail only for
+  # an explicit `shell: bash`.
+  assert_eq "defaults:
+  run:
+    shell: bash" "$(body "$WF/gate.yml" | grep -A2 '^defaults:')" "gate.yml's default shell"
+  ! job_text "$WF/gate.yml" jit-floor | grep -q 'shell:' || { echo "jit-floor overrides the shell" >&2; return 1; }
 }
 
 # engine.yml as a reusable workflow (release.yml calls it with package: true).
@@ -937,5 +1158,9 @@ run_test "gate.yml: the pin step rejects bad pins" t_gate_pin
 run_test "gate.yml: the engine version comes from UPSTREAM's tag" t_gate_engine_version
 run_test "gate.yml: an unrelated label does not cancel the gate" t_gate_concurrency
 run_test "gate.yml: shard inputs survive a rerun of failed shards" t_gate_shard_inputs
+run_test "gate.yml: the pin job checks the pin against yurt" t_gate_pin_on_yurt
+run_test "gate.yml: the shards' counts must sum to the floors" t_gate_floor
+run_test "gate.yml: a lane log without one verified line fails its shard" t_gate_count_bad_log
+run_test "gate.yml: count artifacts survive a rerun of failed shards" t_gate_count_artifacts
 run_test "gate.yml: logs carry the pin and the build manifest" t_gate_provenance
 finish

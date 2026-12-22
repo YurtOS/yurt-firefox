@@ -82,17 +82,19 @@ the SHA in `NIGHTMONKEY_PIN`, links the engine tree in as NightMonkey's
 `firefox/`, builds NightMonkey against it and runs the two jit-test lanes (aot,
 interpreter). Every jit-test, split over four shard jobs, runs nightly, on
 manual dispatch, on PRs labeled `ci:full` (or `gate`) and on PRs that change
-`NIGHTMONKEY_PIN`. Any other PR that changes an engine input (`ENGINE_INPUTS`
-in gate.yml: `patches/`, `data/`, `mozconfig`, `UPSTREAM`, the build script
-and library, gate.yml) runs a small subset (`JIT_SUBSET`) in both lanes; the
-rest skip the gate. The test-source tree is always the tree the queue builds,
-never the bare tag.
+`NIGHTMONKEY_PIN`. Any other PR that changes an engine input (a path that
+`ENGINE_INPUTS` in gate.yml matches; that is the only list) runs a small subset
+(`JIT_SUBSET`) in both lanes; the rest skip the gate. The test-source tree is
+always the tree the queue builds, never the bare tag.
 
 - **Layout-change rule.** A queue patch that changes opcodes or layout fails
   the pinned gate by design. Merge the NightMonkey change first, then open the
   queue PR that bumps `NIGHTMONKEY_PIN` alongside the patch.
 - **Pin bump.** A PR that changes `NIGHTMONKEY_PIN` runs the full gate without a
-  label (the tier job promotes it) and must show it green before merge. An
+  label (the tier job promotes it) and must show it green before merge. Its
+  `pin` job requires the pin on NightMonkey's `yurt`, and its `jit-floor` job
+  checks the counts; compare the printed sums with `baseline/jit-floor.txt`
+  and update that file when they moved, up as well as down. An
   engine change that should reach NightMonkey is followed by an engine release
   (`release.yml`, tag `engine-v<version>-<n>`) and a NightMonkey PR that pins
   it (`scripts/update-engine-release.sh <tag>` there). This repository's

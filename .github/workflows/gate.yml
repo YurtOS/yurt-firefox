@@ -19,10 +19,17 @@ name: gate
 #     jobs that take the `build` job's shell and test sources. Nightly
 #     (unless nothing changed, below), manual dispatch, a pull request labelled `ci:full` (or `gate`), and a
 #     pull request that changes NIGHTMONKEY_PIN (a pin bump must show the
-#     whole gate green before merge).
+#     whole gate green before merge). It also checks the two things a release
+#     would otherwise be the first to refuse: `jit-floor` sums each lane's
+#     verified count over the shards against baseline/jit-floor.txt, and `pin`
+#     requires NIGHTMONKEY_PIN on NightMonkey's yurt (and
+#     RELEASE_REQUIRES_NIGHTMONKEY in the pin). If the pin is merged
+#     there only later, re-run the failed `pin` job (it fetches yurt again);
+#     once a nightly has carried the red forward, dispatch on main instead.
 #   subset: the JIT_SUBSET path filters in both lanes, in the `build` job.
 #     A pull request without the label that changes an engine input
-#     (ENGINE_INPUTS: the queue, the pins, the build script, this file).
+#     (ENGINE_INPUTS: the queue, the pins, the build script, the full tier's
+#     own checks, this file).
 #   none: any other pull request (scripts, tests, docs); every job skips.
 #     Also a nightly when no engine input changed since its base (the same
 #     head, or a compare from the base's head that lists no ENGINE_INPUTS
@@ -93,7 +100,7 @@ env:
   SHARDS: 4
   # A pull request touching one of these (an extended regex over its file
   # paths) runs the subset.
-  ENGINE_INPUTS: '^(patches/|data/|mozconfig$|UPSTREAM$|NIGHTMONKEY_PIN$|scripts/build-engine\.sh$|scripts/lib/|\.github/workflows/gate\.yml$)'
+  ENGINE_INPUTS: '^(patches/|data/|mozconfig$|UPSTREAM$|NIGHTMONKEY_PIN$|RELEASE_REQUIRES_NIGHTMONKEY$|baseline/jit-floor\.txt$|scripts/accept-gate\.sh$|scripts/build-engine\.sh$|scripts/release-check\.sh$|scripts/lib/|\.github/workflows/gate\.yml$)'
 
 jobs:
   tier:
@@ -161,6 +168,31 @@ jobs:
             subset) echo "### Gate: jit-test subset (\`$JIT_SUBSET\`); label the PR \`ci:full\` for all of them" ;;
             none) echo "### Gate: skipped ($skipped" ;;
           esac >> "$GITHUB_STEP_SUMMARY"
+
+  # The pin's ancestry, as release.yml's check-tag requires it. A job of its
+  # own: a draft may pin an unmerged NightMonkey commit and still see its lanes.
+  pin:
+    needs: tier
+    if: needs.tier.outputs.mode == 'full'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out this repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check out NightMonkey yurt (full history)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: YurtOS/nightmonkey
+          ref: yurt
+          path: nightmonkey-history
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Require NIGHTMONKEY_PIN on yurt
+        run: scripts/release-check.sh nightmonkey nightmonkey-history
 
   build:
     needs: tier
@@ -443,6 +475,47 @@ jobs:
           fi
           NIGHT_FIREFOX_TESTS="$RUNNER_TEMP/testsrc" scripts/ci-suite.sh jit both -- --total-chunks="$SHARDS" --this-chunk="$SHARD"
 
+      # One result.txt per lane, in the form scripts/accept-gate.sh reads. The
+      # engine digest is that of the shard inputs, so the floor job refuses
+      # shards that tested different builds.
+      - name: Write the shard counts
+        env:
+          PIN: ${{ steps.pin.outputs.sha }}
+        run: |
+          jit_count='' jit_reason=''
+          # shellcheck source=/dev/null
+          . scripts/lib/jit-floor.sh
+          # shellcheck source=/dev/null
+          . scripts/lib/package-contract.sh
+          inputs=$(pc_sha256_line "$RUNNER_TEMP/shard-inputs/shard-inputs.tar.zst")
+          for lane in aot interpreter; do
+            jit_verified "$RUNNER_TEMP/nightmonkey-logs/jit-$lane.log" || { echo "jit $lane: $jit_reason" >&2; exit 1; }
+            mkdir -p "$RUNNER_TEMP/gate-count/$lane"
+            printf 'lane=%s\nchunk=%s\ntotal_chunks=%s\nverified=%s\npin=%s\nengine_sha256=%s\n' \
+              "$lane" "$SHARD" "$SHARDS" "$jit_count" "$PIN" "${inputs%% *}" > "$RUNNER_TEMP/gate-count/$lane/result.txt"
+          done
+          cat "$RUNNER_TEMP"/gate-count/*/result.txt
+
+      # No attempt number in the names: "Re-run failed jobs" keeps the green
+      # shards' counts, and a rerun shard replaces its own.
+      - name: Upload the aot count
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gate-count-aot-${{ matrix.shard }}
+          path: ${{ runner.temp }}/gate-count/aot/result.txt
+          if-no-files-found: error
+          retention-days: 7
+          overwrite: true
+
+      - name: Upload the interpreter count
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gate-count-interpreter-${{ matrix.shard }}
+          path: ${{ runner.temp }}/gate-count/interpreter/result.txt
+          if-no-files-found: error
+          retention-days: 7
+          overwrite: true
+
       - name: Upload execution logs
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -451,3 +524,29 @@ jobs:
           path: ${{ runner.temp }}/nightmonkey-logs
           if-no-files-found: error
           retention-days: 7
+
+  # Each lane's count, summed over the shards, against baseline/jit-floor.txt.
+  # Skipped when a shard failed; the run is red already.
+  jit-floor:
+    needs: [tier, jit-test]
+    if: needs.tier.outputs.mode == 'full'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out this repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # One directory per artifact: accept-gate.sh counts them.
+      - name: Download the shard counts
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: gate-count-*
+          path: ${{ runner.temp }}/gate-counts
+
+      # stderr too, so a refusal reaches the summary; pipefail keeps its status.
+      - name: Check the floors
+        run: |
+          scripts/accept-gate.sh --results "$RUNNER_TEMP/gate-counts" --pin "$(tr -d '[:space:]' < NIGHTMONKEY_PIN)" \
+            --aot-chunks "$SHARDS" --interpreter-chunks "$SHARDS" 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"

@@ -51,7 +51,7 @@ if ! tar --version 2>/dev/null | grep -q 'GNU tar'; then TAR=gtar; fi
 job() {
   local out
   out=$(mktemp "$BASE/job.XXXXXX")
-  body "$F" | awk -v j="  $1:" 'f && /^  [^ ]/{exit} f{print} $0 == j{f=1}' >"$out"
+  job_text "$F" "$1" >"$out"
   printf '%s\n' "$out"
 }
 
