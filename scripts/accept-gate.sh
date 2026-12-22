@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
-# The acceptance gate of a sharded release: decide from the chunk jobs' result
-# files whether the engine is accepted (release.yml, job accept-gate).
+# The verdict on sharded jit-test lanes: decide from the chunk jobs' result
+# files whether the engine is accepted (release.yml, job accept-gate, and
+# gate.yml, job jit-floor, whose chunks are its shards).
 #
 #   accept-gate.sh --results DIR --pin SHA --aot-chunks N --interpreter-chunks M [--floors FILE]
 #
 #   --results      DIR/<anything>/result.txt, one per chunk job (the downloaded
-#                  accept-result artifacts, one directory each)
+#                  accept-result or gate-count artifacts, one directory each)
 #   --pin          the NIGHTMONKEY_PIN of this commit (40 hex)
 #   --aot-chunks, --interpreter-chunks
 #                  the number of chunks of each lane (the lanes differ: the aot
@@ -13,8 +14,9 @@
 #   --floors       default baseline/jit-floor.txt (PQ_ROOT overrides the root)
 #
 # Each result.txt holds exactly the lines lane=, chunk=, total_chunks=,
-# verified=, pin=, engine_sha256= (each once; accept-engine.sh --result plus
-# the workflow's pin and prepare's engine digest). The gate fails closed unless:
+# verified=, pin=, engine_sha256= (each once; in a release,
+# accept-engine.sh --result plus the workflow's pin and prepare's engine digest;
+# in the gate, the shard's count step, with the digest of its shard inputs). The gate fails closed unless:
 #   - there is exactly one result per (lane, chunk) for lane in aot, interpreter
 #     and chunk 1..that lane's count, and nothing else (no extra directory or
 #     file);

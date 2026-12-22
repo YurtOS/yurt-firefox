@@ -239,21 +239,9 @@ for lane in $lanes; do
   rc=0
   (cd "$nm" && NIGHT_FIREFOX_TESTS=$testsrc NIGHT_CACHE_DIR=$cache scripts/ci-suite.sh jit "$lane" ${chunk_args[@]+"${chunk_args[@]}"}) || rc=$?
   [ "$rc" -eq 0 ] || fail "jit $lane" "scripts/ci-suite.sh jit $lane exited $rc"
-  [ -f "$log" ] || fail "jit $lane" "no lane log $log"
-  # A log is text: a NUL byte makes grep treat it as binary (BSD grep then
-  # prints "Binary file ... matches"), so it is refused outright.
-  [ "$(tr -d '\000' <"$log" | wc -c | tr -d ' ')" = "$(wc -c <"$log" | tr -d ' ')" ] ||
-    fail "jit $lane" "$log contains NUL bytes"
-  matches=$(grep -a -E '^night: jit: [0-9]+ passing execution results verified$' "$log" || true)
-  count=0
-  [ -z "$matches" ] || count=$(printf '%s\n' "$matches" | grep -c .)
-  case $count in
-    0) fail "jit $lane" "no 'night: jit: N passing execution results verified' line in $log" ;;
-    1) ;;
-    *) fail "jit $lane" "$count 'night: jit: N passing execution results verified' lines in $log; want one" ;;
-  esac
-  verified=$(printf '%s\n' "$matches" | sed 's/^night: jit: \([0-9]*\) .*/\1/')
-  case $verified in '' | *[!0-9]*) fail "jit $lane" "verified count '$verified' is not a number" ;; esac
+  jit_count= jit_reason=
+  jit_verified "$log" || fail "jit $lane" "$jit_reason"
+  verified=$jit_count
   if [ -n "$total" ]; then
     # A chunk is only a slice: the floor applies to the sum (accept-gate.sh).
     # A chunk that ran no tests is a failure, not a pass.
