@@ -12,9 +12,9 @@ does not start.
 The limit is 450 for Yurt (__wasi__ && __linux__). Measured with the released
 Node 22 in headless Chrome, the constant patched in the binary: the agent
 fails at 410 and starts at 420, 430, 440 and 450; the heaviest interpreted
-recursion pattern tried, jit-test ion/bug1232859.js, throws at 490 and
-overflows the host's wasm stack (SIGSEGV) at 500. Code compiled by
-NightMonkey's tier overflows it at 350 already (YurtOS/yurt-node#177).
+recursion pattern tried, jit-test ion/bug1232859.js, throws at 490 and dies
+with SIGSEGV at 500. Once NightMonkey's tier has compiled them, that pattern
+and a self-assigning setter die at 350 already (YurtOS/yurt-node#177).
 
 Plain WASI (no __linux__) keeps 350: its hosts can have less stack
 (wasmtime's default is 512 KiB).

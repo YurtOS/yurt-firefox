@@ -432,11 +432,14 @@ pattern tried, jit-test `ion/bug1232859.js`, throws at 350, 450 (three runs each
 runs each) and dies with SIGSEGV at 500 and 550 (three runs each). A setter that assigns to itself throws at 550
 and dies at 600, 650 and 700. At 450, 29 other unbounded or very deep recursion patterns (calls, `eval`, getters,
 proxies, sort, JSON, regular expressions, ...) end as they do at 350, with no crash. The margin above 450 is
-small, frame sizes depend on the build and on the browser, and other browsers were not measured: repeat the check
-on the real Node build.
+small, frame sizes depend on the build and on the browser, and other browsers were not measured.
 
-The count does not protect code that NightMonkey's in-process tier compiled: there the same patterns die at 350
-too (YurtOS/yurt-node#177; the browser reports "Maximum call stack size exceeded").
+Then on a real build: Node built from this queue (NightMonkey at `NIGHTMONKEY_PIN`, plus YurtOS/yurt-node#178) and
+run the same way. Pi starts and finishes a real task, `ion/bug1232859.js` throws (three runs), and so do the setter
+and the unbounded ones among 28 of the 29 other patterns; none crashes.
+
+The count does not protect code that NightMonkey's in-process tier compiled: there `ion/bug1232859.js` and
+the setter die at 350 too (YurtOS/yurt-node#177).
 
 Plain WASI keeps 350 because its usual host has less stack. With the engine-v161.0-5 shell patched the same way
 under wasmtime's default 512 KiB wasm stack, of 923 jit-tests about recursion, stacks and nesting, 13 that pass
