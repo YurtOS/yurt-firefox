@@ -1,0 +1,43 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 23 Dec 2026 14:32:05 +0000
+Subject: [PATCH] Yurt: raise the WASI recursion depth limit to 450
+
+Wasm can check its linear-memory stack pointer but not the host's wasm
+stack, so on WASI AutoCheckRecursionLimit also counts depth and throws "too
+much recursion" at 350. The parser takes several counts per nesting level,
+so Node on Yurt cannot load some valid bundles: the Pi coding agent (1.11.0)
+does not start.
+
+The limit is 450 for Yurt (__wasi__ && __linux__). Measured with the released
+Node 22 in headless Chrome, the constant patched in the binary: the agent
+fails at 410 and starts at 420, 430, 440 and 450; the heaviest interpreted
+recursion pattern tried, jit-test ion/bug1232859.js, throws at 490 and dies
+with SIGSEGV at 500. Once NightMonkey's tier has compiled them, that pattern
+and a self-assigning setter die at 350 already (YurtOS/yurt-node#177).
+
+Plain WASI (no __linux__) keeps 350: its hosts can have less stack
+(wasmtime's default is 512 KiB).
+
+diff --git a/js/public/RootingAPI.h b/js/public/RootingAPI.h
+index 1d162fb5422d..0d04cb8a2751 100644
+--- a/js/public/RootingAPI.h
++++ b/js/public/RootingAPI.h
+@@ -1058,7 +1058,17 @@ class RootingContext {
+   // we count recursion depth with RAII based AutoCheckRecursionLimit.
+   uint32_t wasiRecursionDepth = 0u;
+ 
++#  if defined(__linux__)
++  // Yurt (wasm32-yurt-linux-musl): 350 rejects bundles that Node runs
++  // elsewhere. The host's wasm stack, which wasm cannot measure, bounds this
++  // from above; overflowing it kills the process instead of throwing. In a
++  // Chrome tab the heaviest interpreted pattern tried (jit-test
++  // ion/bug1232859.js) throws at 490 and crashes at 500. Measure that pattern
++  // again before raising this.
++  static constexpr uint32_t wasiRecursionDepthLimit = 450u;
++#  else
+   static constexpr uint32_t wasiRecursionDepthLimit = 350u;
++#  endif
+ #endif  // __wasi__
+ 
+   static const RootingContext* get(const JSContext* cx) {

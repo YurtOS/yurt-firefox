@@ -413,3 +413,34 @@ above keep the numbers the patches had when they were written. The queue tree mo
 `0a7e57df7447492658096660564c1d7229c25a40` (`UPSTREAM`). The dropped patch's test
 `fields/yurt-field-initializers-not-inlined.js` goes with it, and `parser/script-source-extent.js` loses only
 its explicit pref line: it stays in the suite and runs with upstream's default.
+
+## Patch 0020: recursion depth limit 450 on Yurt (2026-12-23)
+
+Wasm can check its linear-memory stack pointer but not the host's wasm stack, so WASI builds also count recursion
+depth, and throw "too much recursion" at 350. The parser takes several counts per nesting level (the engine shell
+parses 68 nested parentheses, 88 at 450), so Node on Yurt cannot load some valid bundles: the Pi coding agent
+(1.11.0) does not start. Patch 0020 makes the limit 450 where `__wasi__` and `__linux__` are both defined (Yurt);
+plain WASI keeps 350. The queue tree moves to `99d443c77b201e98e698504156b9c9bca5d399c1` (`UPSTREAM`).
+
+No check in this repository compiles the Yurt value: `mozconfig` targets plain WASI. The change reaches Node
+when YurtOS/yurt-node pins an engine release that has it, and the regression tests belong there.
+
+Evidence: the constant was patched in the binary of the released Node (`node` 22.23.3-yurt_3, engine-v161.0-3,
+two releases before this queue) and run in the playground in headless Chrome 159; no engine was built. Pi fails
+to start at 350, 400 and 410 and starts at 420, 430, 440, 450, 500, 550, 600 and 650. The heaviest interpreted
+pattern tried, jit-test `ion/bug1232859.js`, throws at 350, 450 (three runs each), 475, 480 and 490 (one to three
+runs each) and dies with SIGSEGV at 500 and 550 (three runs each). A setter that assigns to itself throws at 550
+and dies at 600, 650 and 700. At 450, 29 other unbounded or very deep recursion patterns (calls, `eval`, getters,
+proxies, sort, JSON, regular expressions, ...) end as they do at 350, with no crash. The margin above 450 is
+small, frame sizes depend on the build and on the browser, and other browsers were not measured.
+
+Then on a real build: Node built from this queue (NightMonkey at `NIGHTMONKEY_PIN`, plus YurtOS/yurt-node#178) and
+run the same way. Pi starts and finishes a real task, `ion/bug1232859.js` throws (three runs), and the setter and
+all 29 other patterns end without a crash.
+
+The count does not protect code that NightMonkey's in-process tier compiled: there `ion/bug1232859.js` and
+the setter die at 350 too (YurtOS/yurt-node#177).
+
+Plain WASI keeps 350 because its usual host has less stack. With the engine-v161.0-5 shell patched the same way
+under wasmtime's default 512 KiB wasm stack, of 923 jit-tests about recursion, stacks and nesting, 13 that pass
+at 350 overflow at 700, 4 at 500 and 1 at 450. The 13 pass at 700 with a 1 MiB stack.
