@@ -435,8 +435,8 @@ proxies, sort, JSON, regular expressions, ...) end as they do at 350, with no cr
 small, frame sizes depend on the build and on the browser, and other browsers were not measured.
 
 Then on a real build: Node built from this queue (NightMonkey at `NIGHTMONKEY_PIN`, plus YurtOS/yurt-node#178) and
-run the same way. Pi starts and finishes a real task, `ion/bug1232859.js` throws (three runs), and so do the setter
-and the unbounded ones among 28 of the 29 other patterns; none crashes.
+run the same way. Pi starts and finishes a real task, `ion/bug1232859.js` throws (three runs), and the setter and
+all 29 other patterns end without a crash.
 
 The count does not protect code that NightMonkey's in-process tier compiled: there `ion/bug1232859.js` and
 the setter die at 350 too (YurtOS/yurt-node#177).
